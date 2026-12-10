@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0b;
+  --panel: #111114;
+  --line: #2a2a32;
+  --text: #ececef;
+  --muted: #9a9aa6;
+  --accent: #2f5bff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Overlay route: no scrollbars, no chrome */
+body.overlay-mode {
+  overflow: hidden;
+  background: transparent !important;
+}
+
+body.overlay-mode #root {
+  background: transparent;
+}
+
+/* Admin subtle scrollbar */
+.admin-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: #2a2a32;
+  border-radius: 999px;
+}

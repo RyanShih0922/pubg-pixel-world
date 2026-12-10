@@ -1,0 +1,26 @@
+import { black_mummy_01 } from './black_mummy_01';
+import { mummy_01 } from './mummy_01';
+import { pharaoh_01 } from './pharaoh_01';
+import { purple_shark_01 } from './purple_shark_01';
+import { shark_01 } from './shark_01';
+import type { CharacterDefinition } from './types';
+
+const characters: Record<string, CharacterDefinition> = {
+  [mummy_01.id]: mummy_01,
+  [black_mummy_01.id]: black_mummy_01,
+  [shark_01.id]: shark_01,
+  [purple_shark_01.id]: purple_shark_01,
+  [pharaoh_01.id]: pharaoh_01,
+};
+
+export function getCharacter(id: string): CharacterDefinition | undefined {
+  return characters[id];
+}
+
+export function listCharacters(): CharacterDefinition[] {
+  return Object.values(characters);
+}
+
+export function registerCharacter(def: CharacterDefinition): void {
+  characters[def.id] = def;
+}

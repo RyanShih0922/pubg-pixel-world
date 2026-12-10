@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-server
+.DS_Store
+*.log
+.env
+.env.local
+data/
+data/*.db
+data/*.db-*
+.vscode
+.idea
+vite.config.ts.timestamp-*.mjs
+PLAN.md

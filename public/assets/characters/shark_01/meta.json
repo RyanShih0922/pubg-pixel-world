@@ -1,0 +1,57 @@
+{
+  "spriteSize": 96,
+  "animations": {
+    "idle": {
+      "frames": 4,
+      "fps": 4,
+      "loop": true,
+      "files": [
+        "idle/frame_00.png",
+        "idle/frame_01.png",
+        "idle/frame_02.png",
+        "idle/frame_03.png"
+      ]
+    },
+    "walk": {
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "files": [
+        "walk/frame_00.png",
+        "walk/frame_01.png",
+        "walk/frame_02.png",
+        "walk/frame_03.png",
+        "walk/frame_04.png",
+        "walk/frame_05.png",
+        "walk/frame_06.png",
+        "walk/frame_07.png"
+      ]
+    },
+    "sit": {
+      "frames": 4,
+      "fps": 3,
+      "loop": false,
+      "files": [
+        "sit/frame_00.png",
+        "sit/frame_01.png",
+        "sit/frame_02.png",
+        "sit/frame_03.png"
+      ]
+    },
+    "emote_airdrop": {
+      "frames": 8,
+      "fps": 8,
+      "loop": false,
+      "files": [
+        "emote_airdrop/frame_00.png",
+        "emote_airdrop/frame_01.png",
+        "emote_airdrop/frame_02.png",
+        "emote_airdrop/frame_03.png",
+        "emote_airdrop/frame_04.png",
+        "emote_airdrop/frame_05.png",
+        "emote_airdrop/frame_06.png",
+        "emote_airdrop/frame_07.png"
+      ]
+    }
+  }
+}

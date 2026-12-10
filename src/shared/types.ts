@@ -1,0 +1,157 @@
+import type { GiftUnlockRule } from '../gifts/types';
+
+export type CharacterState = 'IDLE' | 'WALK' | 'SIT' | 'EMOTE';
+
+export interface OverlaySettings {
+  width: number;
+  height: number;
+  transparentBackground: boolean;
+  targetFps: number;
+  maxActiveCharacters: number;
+  characterScale: number;
+  walkSpeed: number;
+  /** 無活動超過此時長 → 角色坐下。 */
+  sitAfterMs: number;
+  /** 無活動超過此時長 → 角色離場。 */
+  inactivityMs: number;
+  tikfinityEndpoint: string;
+  paused: boolean;
+}
+
+export interface NameplateConfig {
+  visible: boolean;
+  fontFamily: string;
+  fontSize: number;
+  fill: string;
+  stroke: string;
+  strokeThickness: number;
+  offsetY: number;
+  maxChars: number;
+}
+
+export interface RawEventLogItem {
+  id: string;
+  at: number;
+  direction: 'in' | 'out' | 'system';
+  summary: string;
+}
+
+export interface ViewerListItem {
+  viewerId: string;
+  username?: string;
+  displayName: string;
+  simulated: boolean;
+  sessionCoins: number;
+  lifetimeCoins: number;
+  unlockedCharacters: string[];
+  selectedCharacter: string | null;
+  manualOverride: string | null;
+  lastSeen: number;
+  active: boolean;
+}
+
+export interface UsernameOverrideItem {
+  username: string;
+  characterId: string;
+}
+
+export interface AirdropEvent {
+  id: number;
+  at: number;
+  viewerName: string;
+  giftName: string;
+  coins: number;
+}
+
+export interface VictoryStatueEvent {
+  id: number;
+  at: number;
+}
+
+export interface AppSnapshot {
+  settings: OverlaySettings;
+  nameplate: NameplateConfig;
+  currentWorldId: string;
+  availableWorlds: { id: string; name: string }[];
+  activeCharacters: ActiveCharacterView[];
+  unlockedViewerCount: number;
+  tikfinityStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
+  overlayUrl: string;
+  paused: boolean;
+  giftRules: GiftUnlockRule[];
+  viewers: ViewerListItem[];
+  /** 用 TikTok @使用者名稱 固定角色（跨場次）。 */
+  usernameOverrides: UsernameOverrideItem[];
+  rawEvents: RawEventLogItem[];
+  /** Dashboard 測試：強制所有場上角色姿勢；null = 自動。 */
+  poseOverride: CharacterState | null;
+  /** 最近一次送禮觸發的空投事件。 */
+  lastAirdrop: AirdropEvent | null;
+  /** 是否開啟勝利雕像（ON = 升起並持續顯示；OFF = 淡出隱藏）。 */
+  victoryStatueActive: boolean;
+  /** 是否已按下「開始直播」（開啟時才連線／掃描 TikFinity）。 */
+  streamActive: boolean;
+}
+
+export interface ActiveCharacterView {
+  instanceId: string;
+  viewerId: string;
+  displayName: string;
+  customLabel?: string;
+  characterId: string;
+  state: CharacterState;
+  simulated: boolean;
+  x: number;
+  y: number;
+  /** 最後活動時間；overlay 用來決定是否坐下。 */
+  lastSeen?: number;
+}
+
+export type ClientMessage =
+  | { type: 'subscribe' }
+  | { type: 'pause'; paused: boolean }
+  | { type: 'setStreamActive'; active: boolean }
+  | { type: 'setVictoryStatue'; active: boolean }
+  | { type: 'clearActive' }
+  | { type: 'setWorld'; worldId: string }
+  | { type: 'updateSettings'; settings: Partial<OverlaySettings> }
+  | { type: 'setGiftRules'; rules: GiftUnlockRule[] }
+  | { type: 'assignCharacter'; viewerId: string; characterId: string | null }
+  | {
+      type: 'assignByUsername';
+      username: string;
+      characterId: string | null;
+    }
+  | { type: 'setPoseOverride'; pose: CharacterState | null }
+  | { type: 'simulate'; action: SimulateAction };
+
+export type ServerMessage =
+  | { type: 'snapshot'; payload: AppSnapshot }
+  | { type: 'error'; message: string };
+
+export type SimulateAction =
+  | {
+      kind: 'gift';
+      viewerId?: string;
+      username?: string;
+      displayName?: string;
+      giftId?: string;
+      giftName?: string;
+      quantity?: number;
+      coinValue?: number;
+      repeat?: number;
+    }
+  | {
+      kind: 'tikfinityMock';
+      username?: string;
+      displayName?: string;
+      giftId?: string;
+      giftName?: string;
+      quantity?: number;
+      coinValue?: number;
+    }
+  | { kind: 'join'; viewerId?: string; username?: string; displayName?: string }
+  | { kind: 'activity'; viewerId: string }
+  | { kind: 'inactivity'; viewerId: string }
+  | { kind: 'spawnTest'; count?: number }
+  | { kind: 'clearSimulated' };
