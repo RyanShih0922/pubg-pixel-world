@@ -25,10 +25,18 @@ body {
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
 
-/* Overlay route: no scrollbars, no chrome */
+/* Overlay route: 一般瀏覽器可捲動到下方控制區；OBS 擷取區（上方 1080x194）不受捲動影響 */
 body.overlay-mode {
-  overflow: hidden;
+  overflow: auto;
+  scrollbar-width: thin;
   background: transparent !important;
+}
+
+/* 視窗很矮（例如 OBS 瀏覽器來源 194px 高）時鎖住捲動，避免捲軸吃掉擷取寬度 */
+@media (max-height: 300px) {
+  body.overlay-mode {
+    overflow: hidden;
+  }
 }
 
 body.overlay-mode #root {
