@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   // 真直播：TikFinity Desktop 的 WebSocket（21213）；Mock 21214 僅供開發測試，可在 Settings 切換
   tikfinityEndpoint: 'ws://127.0.0.1:21213/',
   paused: false,
+  airdropMinCoins: 10,
+  airdropEnabled: true,
 };
 
 export const DEFAULT_NAMEPLATE: NameplateConfig = {

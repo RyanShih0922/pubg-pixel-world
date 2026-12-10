@@ -15,6 +15,8 @@ const EMPTY: AppSnapshot = {
     inactivityMs: 600_000,
     tikfinityEndpoint: 'ws://localhost:21213/',
     paused: false,
+    airdropMinCoins: 10,
+    airdropEnabled: true,
   },
   nameplate: {
     visible: true,

@@ -265,7 +265,13 @@ export class RuntimeStore {
   }
 
   updateSettings(partial: Partial<OverlaySettings>): void {
-    this.settings = { ...this.settings, ...partial };
+    const next: Partial<OverlaySettings> = { ...partial };
+    if (next.airdropMinCoins !== undefined) {
+      const n = Math.floor(Number(next.airdropMinCoins));
+      next.airdropMinCoins = Number.isFinite(n) ? Math.min(9999, Math.max(1, n)) : DEFAULT_SETTINGS.airdropMinCoins;
+    }
+    if (next.airdropEnabled !== undefined) next.airdropEnabled = Boolean(next.airdropEnabled);
+    this.settings = { ...this.settings, ...next };
     this.persistSettings();
     this.emit();
   }
@@ -551,12 +557,12 @@ export class RuntimeStore {
       viewer.lifetimeCoins += add;
     }
 
-    // 收到送禮（單次或連擊總計 >= 10 幣）-> 觸發右側空投箱動畫
+    // 收到送禮（單次或連擊總計 >= 門檻幣數）-> 觸發右側空投箱動畫（可在控制頁面開關與調整門檻）
     const totalCoins =
       typeof gift.coinValue === 'number' && Number.isFinite(gift.coinValue)
         ? gift.coinValue * Math.max(1, gift.quantity)
         : 0;
-    if (totalCoins >= 10) {
+    if (this.settings.airdropEnabled && totalCoins >= this.settings.airdropMinCoins) {
       this.lastAirdrop = {
         id: ++this.airdropSeq,
         at: Date.now(),

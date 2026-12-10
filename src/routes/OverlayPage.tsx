@@ -29,6 +29,9 @@ export function OverlayPage() {
   const [draftPoints, setDraftPoints] = useState<Record<string, string>>({});
   const [draftEnabled, setDraftEnabled] = useState<Record<string, boolean>>({});
   const [savedToast, setSavedToast] = useState(false);
+  // 空投門檻草稿（null = 沿用伺服器目前值）
+  const [airdropDraft, setAirdropDraft] = useState<string | null>(null);
+  const [airdropSaved, setAirdropSaved] = useState(false);
   const socketRef = useRef<RuntimeSocket | null>(null);
 
   useEffect(() => {
@@ -117,6 +120,17 @@ export function OverlayPage() {
     send({ type: 'setGiftRules', rules: withPriority });
     setSavedToast(true);
     window.setTimeout(() => setSavedToast(false), 1800);
+  };
+
+  const saveAirdrop = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!snapshot) return;
+    const raw = airdropDraft ?? String(snapshot.settings.airdropMinCoins);
+    const num = Math.min(9999, Math.max(1, Math.floor(Number(raw) || 1)));
+    send({ type: 'updateSettings', settings: { airdropMinCoins: num } });
+    setAirdropDraft(null);
+    setAirdropSaved(true);
+    window.setTimeout(() => setAirdropSaved(false), 1800);
   };
 
   const charName = (id: string) =>
@@ -503,6 +517,76 @@ export function OverlayPage() {
           })}
         </div>
       </form>
+
+      {/* 1b. 空投設定（開關與送禮門檻幣數） */}
+      {snapshot && (
+        <form
+          onSubmit={saveAirdrop}
+          style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}
+        >
+          <strong>空投設定</strong>
+
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12,
+              color: snapshot.settings.airdropEnabled ? '#4ade80' : '#a1a1aa',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={snapshot.settings.airdropEnabled}
+              onChange={(e) =>
+                send({ type: 'updateSettings', settings: { airdropEnabled: e.target.checked } })
+              }
+              style={{ cursor: 'pointer', margin: 0 }}
+            />
+            <span>{snapshot.settings.airdropEnabled ? '啟用' : '停用'}</span>
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#a1a1aa' }}>
+            <span>單次送禮 ≥</span>
+            <input
+              type="number"
+              min={1}
+              max={9999}
+              step={1}
+              value={airdropDraft ?? String(snapshot.settings.airdropMinCoins)}
+              onChange={(e) => setAirdropDraft(e.target.value)}
+              style={{
+                width: 72,
+                padding: '4px 8px',
+                fontSize: 12,
+                color: '#f4f4f5',
+                background: '#18181b',
+                border: '1px solid #3f3f46',
+                borderRadius: 6,
+              }}
+            />
+            <span>幣時掉落空投</span>
+          </label>
+
+          <button
+            type="submit"
+            style={{
+              padding: '5px 14px',
+              fontSize: 13,
+              fontWeight: 600,
+              color: '#ffffff',
+              background: '#16a34a',
+              border: '1px solid #22c55e',
+              borderRadius: 6,
+              cursor: 'pointer',
+            }}
+          >
+            儲存
+          </button>
+          {airdropSaved && <span style={{ color: '#4ade80', fontSize: 12 }}>已儲存並套用 ✓</span>}
+        </form>
+      )}
 
       {/* 2. 實況主 @ 固定名單設定區 */}
       <div style={panelStyle}>

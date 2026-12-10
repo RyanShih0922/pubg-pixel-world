@@ -16,6 +16,10 @@ export interface OverlaySettings {
   inactivityMs: number;
   tikfinityEndpoint: string;
   paused: boolean;
+  /** 單次送禮總價值達此幣數 → 右側掉落空投箱。 */
+  airdropMinCoins: number;
+  /** 是否啟用空投（關閉後送禮不會掉空投）。 */
+  airdropEnabled: boolean;
 }
 
 export interface NameplateConfig {
