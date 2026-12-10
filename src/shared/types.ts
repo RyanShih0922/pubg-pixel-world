@@ -59,6 +59,16 @@ export interface UsernameOverrideItem {
   characterId: string;
 }
 
+export interface ManualCharacterItem {
+  id: string;
+  displayName: string;
+  characterId: string;
+  /** 主播／常駐模式：不因閒置坐下、不因閒置離場，也不受人數上限擠掉。 */
+  alwaysActive: boolean;
+  /** 建立時間（非 alwaysActive 時用來計算閒置坐下／離場）。 */
+  createdAt: number;
+}
+
 export interface AirdropEvent {
   id: number;
   at: number;
@@ -86,6 +96,8 @@ export interface AppSnapshot {
   viewers: ViewerListItem[];
   /** 用 TikTok @使用者名稱 固定角色（跨場次）。 */
   usernameOverrides: UsernameOverrideItem[];
+  /** 主播手動新增的角色（可設定常駐不閒置、不離場）。 */
+  manualCharacters: ManualCharacterItem[];
   rawEvents: RawEventLogItem[];
   /** Dashboard 測試：強制所有場上角色姿勢；null = 自動。 */
   poseOverride: CharacterState | null;
@@ -109,6 +121,8 @@ export interface ActiveCharacterView {
   y: number;
   /** 最後活動時間；overlay 用來決定是否坐下。 */
   lastSeen?: number;
+  /** 常駐模式：不因閒置坐下、不離場。 */
+  neverInactive?: boolean;
 }
 
 export type ClientMessage =
@@ -126,6 +140,14 @@ export type ClientMessage =
       username: string;
       characterId: string | null;
     }
+  | {
+      type: 'addManualCharacter';
+      displayName: string;
+      characterId: string;
+      alwaysActive: boolean;
+    }
+  | { type: 'toggleManualCharacterAlwaysActive'; id: string; alwaysActive: boolean }
+  | { type: 'removeManualCharacter'; id: string }
   | { type: 'setPoseOverride'; pose: CharacterState | null }
   | { type: 'simulate'; action: SimulateAction };
 

@@ -38,6 +38,7 @@ const EMPTY: AppSnapshot = {
   giftRules: [],
   viewers: [],
   usernameOverrides: [],
+  manualCharacters: [],
   rawEvents: [],
   poseOverride: null,
   lastAirdrop: null,

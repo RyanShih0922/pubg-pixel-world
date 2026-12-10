@@ -8,6 +8,7 @@ import type {
   ActiveCharacterView,
   AppSnapshot,
   CharacterState,
+  ManualCharacterItem,
   NameplateConfig,
   OverlaySettings,
   RawEventLogItem,
@@ -72,6 +73,8 @@ export class RuntimeStore {
   giftRules: GiftUnlockRule[] = [...DEFAULT_GIFT_RULES];
   /** Dashboard 測試強制姿勢；null = 自動。 */
   poseOverride: CharacterState | null = null;
+  private manualCharacters: ManualCharacterItem[] = [];
+  private manualX = new Map<string, number>();
   private airdropSeq = 0;
   private lastAirdrop: AppSnapshot['lastAirdrop'] = null;
   victoryStatueActive = false;
@@ -124,6 +127,30 @@ export class RuntimeStore {
       // 若儲存的場景已不存在（例如已刪除的主題），退回預設場景
       if (world && listWorlds().some((w) => w.id === world)) this.currentWorldId = world;
       else this.currentWorldId = DEFAULT_WORLD_ID;
+
+      const rawManual = getMeta('manualCharacters');
+      if (rawManual) {
+        const parsed = JSON.parse(rawManual) as ManualCharacterItem[];
+        if (Array.isArray(parsed)) {
+          this.manualCharacters = parsed
+            .filter(
+              (m) =>
+                m &&
+                typeof m.id === 'string' &&
+                typeof m.displayName === 'string' &&
+                m.displayName.trim().length > 0 &&
+                typeof m.characterId === 'string' &&
+                m.characterId !== HIGHEST_CHARACTER_ID,
+            )
+            .map((m) => ({
+              id: m.id,
+              displayName: m.displayName.trim(),
+              characterId: m.characterId,
+              alwaysActive: Boolean(m.alwaysActive),
+              createdAt: typeof m.createdAt === 'number' ? m.createdAt : Date.now(),
+            }));
+        }
+      }
       // 新直播場次：session 幣歸零（lifetime 保留）；清掉模擬器殘留的 @ 固定名單
       resetSessionCoins();
       deleteSimulatedUsernameOverrides();
@@ -161,18 +188,43 @@ export class RuntimeStore {
   }
 
   snapshot(): AppSnapshot {
+    const now = Date.now();
+    const manualViews: ActiveCharacterView[] = this.manualCharacters
+      .filter((m) => m.alwaysActive || now - m.createdAt <= this.settings.inactivityMs)
+      .map((m) => {
+        let x = this.manualX.get(m.id);
+        if (x == null) {
+          x = 120 + Math.random() * Math.max(200, this.settings.width - 240);
+          this.manualX.set(m.id, x);
+        }
+        return {
+          instanceId: `manual_${m.id}`,
+          viewerId: `manual_${m.id}`,
+          displayName: m.displayName,
+          characterId: m.characterId,
+          state: 'IDLE',
+          simulated: false,
+          x,
+          y: 0,
+          lastSeen: m.alwaysActive ? now : m.createdAt,
+          neverInactive: m.alwaysActive,
+        };
+      });
+
+    const viewerViews: ActiveCharacterView[] = [...this.active.values()].map((ch) => {
+      const v = this.viewers.get(ch.viewerId);
+      return {
+        ...ch,
+        lastSeen: v?.lastSeen ?? ch.lastSeen ?? now,
+      };
+    });
+
     return {
       settings: { ...this.settings },
       nameplate: { ...this.nameplate },
       currentWorldId: this.currentWorldId,
       availableWorlds: listWorlds().map((w) => ({ id: w.id, name: w.name })),
-      activeCharacters: [...this.active.values()].map((ch) => {
-        const v = this.viewers.get(ch.viewerId);
-        return {
-          ...ch,
-          lastSeen: v?.lastSeen ?? ch.lastSeen ?? Date.now(),
-        };
-      }),
+      activeCharacters: [...manualViews, ...viewerViews],
       unlockedViewerCount: [...this.viewers.values()].filter((v) => v.unlockedCharacters.size > 0)
         .length,
       tikfinityStatus: this.tikfinityStatus,
@@ -181,12 +233,55 @@ export class RuntimeStore {
       giftRules: this.giftRules,
       viewers: this.buildViewerList(),
       usernameOverrides: listUsernameOverrides(),
+      manualCharacters: [...this.manualCharacters],
       rawEvents: this.rawEvents.slice(0, 40),
       poseOverride: this.poseOverride,
       lastAirdrop: this.lastAirdrop,
       victoryStatueActive: this.victoryStatueActive,
       streamActive: this.streamActive,
     };
+  }
+
+  private persistManualCharacters(): void {
+    setMeta('manualCharacters', JSON.stringify(this.manualCharacters));
+  }
+
+  addManualCharacter(displayName: string, characterId: string, alwaysActive: boolean): void {
+    const name = displayName.trim();
+    if (!name) return;
+    if (!characterId || characterId === HIGHEST_CHARACTER_ID) return;
+    const item: ManualCharacterItem = {
+      id: randomUUID(),
+      displayName: name,
+      characterId,
+      alwaysActive: Boolean(alwaysActive),
+      createdAt: Date.now(),
+    };
+    this.manualCharacters.push(item);
+    this.persistManualCharacters();
+    this.emit();
+  }
+
+  toggleManualCharacterAlwaysActive(id: string, alwaysActive: boolean): void {
+    const item = this.manualCharacters.find((m) => m.id === id);
+    if (!item) return;
+    item.alwaysActive = Boolean(alwaysActive);
+    // 關閉常駐時重設活躍時間，避免瞬間被當成閒置移除
+    if (!item.alwaysActive) {
+      item.createdAt = Date.now();
+    }
+    this.persistManualCharacters();
+    this.emit();
+  }
+
+  removeManualCharacter(id: string): void {
+    const before = this.manualCharacters.length;
+    this.manualCharacters = this.manualCharacters.filter((m) => m.id !== id);
+    this.manualX.delete(id);
+    if (this.manualCharacters.length !== before) {
+      this.persistManualCharacters();
+      this.emit();
+    }
   }
 
   setPoseOverride(pose: CharacterState | null): void {
@@ -523,7 +618,16 @@ export class RuntimeStore {
    * 閒置超過 inactivityMs 的人不進榜；再重算 Top N。
    */
   sweepInactive(now = Date.now()): void {
-    if (this.reconcileTopCharacters(now)) this.emit();
+    const beforeManual = this.manualCharacters.length;
+    this.manualCharacters = this.manualCharacters.filter(
+      (m) => m.alwaysActive || now - m.createdAt <= this.settings.inactivityMs,
+    );
+    const manualChanged = this.manualCharacters.length !== beforeManual;
+    if (manualChanged) {
+      this.persistManualCharacters();
+    }
+    const topChanged = this.reconcileTopCharacters(now);
+    if (manualChanged || topChanged) this.emit();
   }
 
   handleGift(gift: GiftEventInput & { simulated?: boolean }): void {

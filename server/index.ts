@@ -112,6 +112,15 @@ async function main(): Promise<void> {
           case 'assignByUsername':
             runtimeStore.assignByUsername(msg.username, msg.characterId);
             break;
+          case 'addManualCharacter':
+            runtimeStore.addManualCharacter(msg.displayName, msg.characterId, msg.alwaysActive);
+            break;
+          case 'toggleManualCharacterAlwaysActive':
+            runtimeStore.toggleManualCharacterAlwaysActive(msg.id, msg.alwaysActive);
+            break;
+          case 'removeManualCharacter':
+            runtimeStore.removeManualCharacter(msg.id);
+            break;
           case 'simulate':
             runtimeStore.simulate(msg.action);
             break;

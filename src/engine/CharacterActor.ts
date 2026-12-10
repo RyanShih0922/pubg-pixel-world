@@ -60,6 +60,7 @@ export class CharacterActor extends Container {
   private scaleMul: number;
   private lastSeenMs = Date.now();
   private sitAfterMs = 5 * 60_000;
+  private neverInactive = false;
   private parachuteSprite: Sprite | null = null;
   private parachuteFrames: Texture[] = [];
   private parachuting = false;
@@ -116,6 +117,11 @@ export class CharacterActor extends Container {
   /** 目前走路目標（若有），供其他角色錯開停點。 */
   get walkTargetX(): number | null {
     return this.fsm.targetX;
+  }
+
+  /** 坐下中（閒置或測試強制坐下）：不擋路，其他角色可直接走過、也不會推它。 */
+  get isSitting(): boolean {
+    return this.fsm.state === 'SIT';
   }
 
   setNameplateConfig(config: NameplateConfig): void {
@@ -186,13 +192,18 @@ export class CharacterActor extends Container {
   }
 
   /** 同步伺服器最後活動時間；每幀依 sitAfterMs 決定是否坐下。 */
-  setActivityClock(lastSeenMs: number, sitAfterMs: number): void {
+  setActivityClock(lastSeenMs: number, sitAfterMs: number, neverInactive = false): void {
     this.lastSeenMs = lastSeenMs;
     this.sitAfterMs = Math.max(0, sitAfterMs);
+    this.neverInactive = neverInactive;
     this.refreshInactiveSit();
   }
 
   private refreshInactiveSit(): void {
+    if (this.neverInactive) {
+      this.fsm.setInactiveSit(false);
+      return;
+    }
     this.fsm.setInactiveSit(Date.now() - this.lastSeenMs >= this.sitAfterMs);
   }
 
@@ -250,7 +261,8 @@ export class CharacterActor extends Container {
     bounds: { minX: number; maxX: number; groundY: number },
     others: CharacterActor[],
   ): void {
-    const peers = others.filter((o) => o !== this);
+    // 坐下的角色不算障礙：不避開它的位置、也不推擠它
+    const peers = others.filter((o) => o !== this && !o.isSitting);
     const avoidXs = peers.flatMap((o) => {
       const xs = [o.x];
       if (o.walkTargetX != null) xs.push(o.walkTargetX);
@@ -260,8 +272,10 @@ export class CharacterActor extends Container {
     this.refreshInactiveSit();
     this.fsm.update(dtMs, this.x, bounds, avoidXs);
 
-    // 站太近：站／坐／emote 時被擠就走開；否則輕推分開
-    this.keepStandingClear(dtMs, bounds, peers, avoidXs);
+    // 站太近：站／emote 時被擠就走開；否則輕推分開（自己坐下時不動）
+    if (!this.isSitting) {
+      this.keepStandingClear(dtMs, bounds, peers, avoidXs);
+    }
 
     if (this.parachuting) {
       this.parachuteElapsed += dtMs;

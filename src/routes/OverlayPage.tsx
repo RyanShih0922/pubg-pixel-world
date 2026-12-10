@@ -83,9 +83,12 @@ function ToggleSwitch({
 
 export function OverlayPage() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
-  const [activeTab, setActiveTab] = useState<'unlock' | 'airdrop' | 'whitelist'>('unlock');
+  const [activeTab, setActiveTab] = useState<'unlock' | 'airdrop' | 'whitelist' | 'manual'>('unlock');
   const [username, setUsername] = useState('');
   const [characterId, setCharacterId] = useState(PUBLIC_CHARACTERS[0]?.id ?? 'mummy_01');
+  const [manualName, setManualName] = useState('');
+  const [manualCharId, setManualCharId] = useState(PUBLIC_CHARACTERS[0]?.id ?? 'mummy_01');
+  const [manualAlwaysActive, setManualAlwaysActive] = useState(true);
   const [draftPoints, setDraftPoints] = useState<Record<string, string>>({});
   const [draftEnabled, setDraftEnabled] = useState<Record<string, boolean>>({});
   const [savedToast, setSavedToast] = useState(false);
@@ -138,6 +141,7 @@ export function OverlayPage() {
   const width = snapshot?.settings.width ?? 1080;
   const height = snapshot?.settings.height ?? 194;
   const overrides = snapshot?.usernameOverrides ?? [];
+  const manualCharacters = snapshot?.manualCharacters ?? [];
   const rules = snapshot?.giftRules ?? [];
 
   const addOverride = (e: React.FormEvent) => {
@@ -146,6 +150,19 @@ export function OverlayPage() {
     if (!cleaned) return;
     send({ type: 'assignByUsername', username: cleaned, characterId });
     setUsername('');
+  };
+
+  const addManualChar = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = manualName.trim();
+    if (!cleaned) return;
+    send({
+      type: 'addManualCharacter',
+      displayName: cleaned,
+      characterId: manualCharId,
+      alwaysActive: manualAlwaysActive,
+    });
+    setManualName('');
   };
 
   const saveUnlockPoints = (e: React.FormEvent) => {
@@ -496,6 +513,13 @@ export function OverlayPage() {
                 label:
                   overrides.length > 0 ? `@ 固定名單 (${overrides.length})` : '@ 固定名單',
               },
+              {
+                id: 'manual',
+                label:
+                  manualCharacters.length > 0
+                    ? `手動角色 (${manualCharacters.length})`
+                    : '手動角色',
+              },
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.id;
@@ -839,6 +863,146 @@ export function OverlayPage() {
                     </button>
                   </span>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab: 手動新增角色（主播常駐模式） */}
+        {activeTab === 'manual' && (
+          <div style={cardStyle}>
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#fafafa' }}>手動新增角色</div>
+              <div style={{ fontSize: 11, color: '#71717a', marginTop: 2 }}>
+                手動加入角色到畫面；開啟「主播常駐」後不會因閒置坐下或離場
+              </div>
+            </div>
+
+            <form
+              onSubmit={addManualChar}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}
+            >
+              <input
+                type="text"
+                placeholder="輸入角色名稱（例如：主播）"
+                value={manualName}
+                onChange={(e) => setManualName(e.target.value)}
+                style={{
+                  ...controlStyle,
+                  flex: '1 1 180px',
+                  minWidth: 160,
+                  background: '#09090b',
+                }}
+              />
+              <select
+                value={manualCharId}
+                onChange={(e) => setManualCharId(e.target.value)}
+                style={controlStyle}
+              >
+                {PUBLIC_CHARACTERS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.displayName}
+                  </option>
+                ))}
+              </select>
+              <ToggleSwitch
+                checked={manualAlwaysActive}
+                label="主播常駐（不閒置、不離場）"
+                onChange={setManualAlwaysActive}
+              />
+              <button
+                type="submit"
+                style={{
+                  padding: '7px 14px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: '#ffffff',
+                  background: '#2563eb',
+                  border: '1px solid #3b82f6',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                新增角色
+              </button>
+            </form>
+
+            {manualCharacters.length > 0 && (
+              <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {manualCharacters.map((item) => {
+                  const def = PUBLIC_CHARACTERS.find((c) => c.id === item.characterId);
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '8px 12px',
+                        background: 'rgba(255, 255, 255, 0.04)',
+                        border: '1px solid rgba(255, 255, 255, 0.09)',
+                        borderRadius: 10,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        {def && (
+                          <img
+                            src={def.thumbnail}
+                            alt={def.displayName}
+                            style={{
+                              width: 34,
+                              height: 34,
+                              objectFit: 'contain',
+                              imageRendering: 'pixelated',
+                              background: 'rgba(0, 0, 0, 0.35)',
+                              borderRadius: 7,
+                              padding: 2,
+                            }}
+                          />
+                        )}
+                        <div>
+                          <div style={{ fontWeight: 700, color: '#fafafa', fontSize: 13 }}>
+                            {item.displayName}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#9ca3af' }}>
+                            {charName(item.characterId)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <ToggleSwitch
+                          checked={item.alwaysActive}
+                          label={item.alwaysActive ? '主播常駐：開' : '主播常駐：關'}
+                          onChange={(next) =>
+                            send({
+                              type: 'toggleManualCharacterAlwaysActive',
+                              id: item.id,
+                              alwaysActive: next,
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => send({ type: 'removeManualCharacter', id: item.id })}
+                          style={{
+                            padding: '5px 10px',
+                            fontSize: 12,
+                            color: '#fca5a5',
+                            background: 'rgba(220, 38, 38, 0.14)',
+                            border: '1px solid rgba(239, 68, 68, 0.35)',
+                            borderRadius: 7,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          移除
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

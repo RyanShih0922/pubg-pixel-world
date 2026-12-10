@@ -83,6 +83,7 @@ export class AirdropEffect extends Container {
   private frameIndex = 0;
   private baseScale = 0.58;
   private holdIndefinitely = false;
+  private targetX: number | null = null;
 
   constructor() {
     super();
@@ -124,7 +125,13 @@ export class AirdropEffect extends Container {
 
     if (!this.sprite) return;
 
-    this.x = Math.max(bounds.minX + 40, bounds.maxX - 58);
+    const safeMinX = bounds.minX + 58;
+    const safeMaxX = Math.max(safeMinX, bounds.maxX - 58);
+    // 勝利雕像空投固定在右側（避免擋到中間雕像）；送禮空投隨機落在畫面內
+    this.targetX = keepHolding
+      ? safeMaxX
+      : safeMinX + Math.random() * (safeMaxX - safeMinX);
+    this.x = this.targetX;
     this.y = -20;
     this.alpha = 1;
     this.visible = true;
@@ -140,7 +147,12 @@ export class AirdropEffect extends Container {
   update(deltaMS: number, bounds: WorldBounds): void {
     if (this.phase === 'idle' || !this.sprite || this.frames.length === 0) return;
 
-    const targetX = Math.max(bounds.minX + 40, bounds.maxX - 58);
+    const safeMinX = bounds.minX + 58;
+    const safeMaxX = Math.max(safeMinX, bounds.maxX - 58);
+    const targetX =
+      this.targetX != null
+        ? Math.min(safeMaxX, Math.max(safeMinX, this.targetX))
+        : safeMaxX;
     const groundY = bounds.groundY + 2;
     this.x = targetX;
     this.phaseElapsed += deltaMS;

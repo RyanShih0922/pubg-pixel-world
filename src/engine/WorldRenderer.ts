@@ -245,35 +245,40 @@ export class WorldRenderer {
             actor.displayName = view.displayName;
             actor.setNameplateConfig(this.nameplate);
           }
-          actor.setActivityClock(lastSeen, sitAfter);
+          actor.setActivityClock(lastSeen, sitAfter, Boolean(view.neverInactive));
           actor.setPoseOverride(this.poseOverride);
           continue;
         }
       }
-      if (this.actors.size + toSpawn.length >= this.settings.maxActiveCharacters) break;
+      if (!view.neverInactive && this.actors.size + toSpawn.length >= this.settings.maxActiveCharacters) {
+        continue;
+      }
       toSpawn.push({ view, lastSeen });
     }
 
     await Promise.all(
       toSpawn.map(async ({ view, lastSeen }) => {
-        const spawned = await this.spawn({
-          instanceId: view.instanceId,
-          viewerId: view.viewerId,
-          displayName: view.displayName,
-          customLabel: view.customLabel,
-          characterId: view.characterId,
-          simulated: view.simulated,
-          x: view.x,
-        });
-        spawned?.setActivityClock(lastSeen, sitAfter);
+        const spawned = await this.spawn(
+          {
+            instanceId: view.instanceId,
+            viewerId: view.viewerId,
+            displayName: view.displayName,
+            customLabel: view.customLabel,
+            characterId: view.characterId,
+            simulated: view.simulated,
+            x: view.x,
+          },
+          Boolean(view.neverInactive),
+        );
+        spawned?.setActivityClock(lastSeen, sitAfter, Boolean(view.neverInactive));
         spawned?.setPoseOverride(this.poseOverride);
       }),
     );
   }
 
-  async spawn(data: ActorSpawnData): Promise<CharacterActor | null> {
+  async spawn(data: ActorSpawnData, ignoreLimit = false): Promise<CharacterActor | null> {
     if (this.actors.has(data.instanceId)) return this.actors.get(data.instanceId) ?? null;
-    if (this.actors.size >= this.settings.maxActiveCharacters) return null;
+    if (!ignoreLimit && this.actors.size >= this.settings.maxActiveCharacters) return null;
 
     const def = getCharacter(data.characterId);
     if (!def) return null;
