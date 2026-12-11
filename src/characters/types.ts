@@ -24,6 +24,8 @@ export interface CharacterDefinition {
   emoteScale?: number;
   /** Emote 時額外 Y 偏移（正值往下，對齊站姿腳底）。 */
   emoteOffsetY?: number;
+  /** Y offset applied only during sit animation (positive = lower). */
+  sitOffsetY?: number;
   /** 坐下相對一般姿勢的縮放（部分角色坐下幀偏大）。 */
   sitScale?: number;
   anchor: { x: number; y: number };

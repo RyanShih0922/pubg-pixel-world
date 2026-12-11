@@ -268,6 +268,7 @@ export class WorldRenderer {
             actor.setNameplateConfig(this.nameplate);
           }
           actor.setDrawOrder(this.dynamicDrawOrder.get(actor.characterId) ?? null);
+          actor.setLayerTier(view.layerTier);
           actor.setActivityClock(lastSeen, sitAfter, Boolean(view.neverInactive));
           actor.setPoseOverride(this.poseOverride);
           continue;
@@ -294,6 +295,7 @@ export class WorldRenderer {
           Boolean(view.neverInactive),
         );
         spawned?.setDrawOrder(this.dynamicDrawOrder.get(view.characterId) ?? null);
+        spawned?.setLayerTier(view.layerTier);
         spawned?.setActivityClock(lastSeen, sitAfter, Boolean(view.neverInactive));
         spawned?.setPoseOverride(this.poseOverride);
       }),

@@ -6,22 +6,20 @@ import type { AppSnapshot, ClientMessage } from '@/shared/types';
 import { RuntimeSocket } from '@/shared/wsClient';
 
 const CHARACTERS = listCharacters();
-const DISPLAY_ORDER = ['mummy_01', 'black_mummy_01', 'pharaoh_01', 'shark_01', 'ice_cube_01'];
-const UNLOCKABLE_IDS = new Set(['mummy_01', 'black_mummy_01', 'pharaoh_01', 'shark_01']);
+const DISPLAY_ORDER = ['mummy_01', 'black_mummy_01', 'fire_mummy_01', 'ice_mummy_01', 'pharaoh_01', 'miravix_01', 'shark_01', 'ice_cube_01', 'duck_01'];
 const PUBLIC_CHARACTERS = CHARACTERS.filter((c) => c.id !== 'purple_shark_01').sort(
   (a, b) => DISPLAY_ORDER.indexOf(a.id) - DISPLAY_ORDER.indexOf(b.id),
 );
-const UNLOCKABLE_CHARACTERS = PUBLIC_CHARACTERS.filter((c) => UNLOCKABLE_IDS.has(c.id));
 
 function getRulePoints(rules: GiftUnlockRule[], characterId: string): number {
   const rule = rules.find((r) => r.characterId === characterId);
   const cond = rule?.conditions.find((c) => c.type === 'sessionCoins');
-  return cond && cond.type === 'sessionCoins' ? cond.min : 0;
+  return cond && cond.type === 'sessionCoins' ? cond.min : 67;
 }
 
 function getRuleEnabled(rules: GiftUnlockRule[], characterId: string): boolean {
   const rule = rules.find((r) => r.characterId === characterId);
-  return rule ? rule.enabled : true;
+  return rule ? rule.enabled : false;
 }
 
 function ToggleSwitch({
@@ -644,7 +642,7 @@ export function OverlayPage() {
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#fafafa' }}>角色解鎖點數設定</div>
               <div style={{ fontSize: 11, color: '#71717a', marginTop: 2 }}>
-                單場直播送禮累計達標自動換裝
+                單場直播送禮累計達標自動換裝；若多隻角色設成相同點數，達標時會隨機抽一隻
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -662,11 +660,11 @@ export function OverlayPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: `repeat(${UNLOCKABLE_CHARACTERS.length}, minmax(0, 1fr))`,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
               gap: 12,
             }}
           >
-            {UNLOCKABLE_CHARACTERS.map((c) => {
+            {PUBLIC_CHARACTERS.map((c) => {
               const currentVal = draftPoints[c.id] ?? String(getRulePoints(rules, c.id));
               const isEnabled = draftEnabled[c.id] ?? getRuleEnabled(rules, c.id);
               return (
@@ -732,34 +730,39 @@ export function OverlayPage() {
                         }
                       />
                     </div>
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
-                        color: '#a1a1aa',
-                      }}
-                    >
-                      <span>≥</span>
-                      <input
-                        type="number"
-                        min={1}
-                        step={1}
-                        disabled={!isEnabled}
-                        value={currentVal}
-                        onChange={(e) =>
-                          setDraftPoints((prev) => ({ ...prev, [c.id]: e.target.value }))
-                        }
+                    {isEnabled ? (
+                      <label
                         style={{
-                          ...controlStyle,
-                          width: 74,
-                          padding: '4px 8px',
-                          background: '#09090b',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 12,
+                          color: '#a1a1aa',
                         }}
-                      />
-                      <span>點</span>
-                    </label>
+                      >
+                        <span>≥</span>
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={currentVal}
+                          onChange={(e) =>
+                            setDraftPoints((prev) => ({ ...prev, [c.id]: e.target.value }))
+                          }
+                          style={{
+                            ...controlStyle,
+                            width: 74,
+                            padding: '4px 8px',
+                            background: '#09090b',
+                          }}
+                        />
+                        <span>點</span>
+                      </label>
+                    ) : (
+                      <div style={{ fontSize: 12, color: '#71717a', padding: '5px 0' }}>
+                        已停用（不靠點數解鎖）
+                      </div>
+                    )}
                   </div>
                 </div>
               );

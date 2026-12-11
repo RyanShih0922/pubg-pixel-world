@@ -62,6 +62,7 @@ export class CharacterActor extends Container {
   private sitAfterMs = 5 * 60_000;
   private neverInactive = false;
   private customDrawOrder: number | null = null;
+  private layerTier: 'normal' | 'fixed' | 'manual' | 'streamer' | 'vip' = 'normal';
   private parachuteSprite: Sprite | null = null;
   private parachuteFrames: Texture[] = [];
   private parachuting = false;
@@ -194,8 +195,23 @@ export class CharacterActor extends Container {
 
   private syncZIndex(): void {
     const baseOrder = this.customDrawOrder ?? this.def.drawOrder ?? 0;
-    // 主播常駐手動角色固定在一般角色最前面（90），但仍在最高階角色（purple_shark_01, drawOrder=100）後面
-    this.zIndex = this.neverInactive && baseOrder < 100 ? 90 : baseOrder;
+    // 圖層順序：vip(me)=400 > streamer(主播常駐)=300 > manual(手動)=200 > fixed(@固定)=100+ > normal(一般)=1..89
+    if (this.layerTier === 'vip' || this.def.id === 'purple_shark_01') {
+      this.zIndex = 400;
+    } else if (this.layerTier === 'streamer' || this.neverInactive) {
+      this.zIndex = 300;
+    } else if (this.layerTier === 'manual') {
+      this.zIndex = 200;
+    } else if (this.layerTier === 'fixed') {
+      this.zIndex = 100 + Math.min(89, baseOrder) * 0.01;
+    } else {
+      this.zIndex = Math.min(89, baseOrder);
+    }
+  }
+
+  setLayerTier(tier?: 'normal' | 'fixed' | 'manual' | 'streamer' | 'vip'): void {
+    this.layerTier = tier ?? 'normal';
+    this.syncZIndex();
   }
 
   setDrawOrder(order: number | null): void {
@@ -333,6 +349,7 @@ export class CharacterActor extends Container {
 
     if (this.victoryHoldSit) {
       this.y = bounds.groundY + this.def.groundOffset;
+      this.sprite.y = this.def.sitOffsetY ?? 0;
       const baseScale = this.def.scale * this.scaleMul;
       const sitScale = baseScale * (this.def.sitScale ?? 1);
       this.sprite.scale.y = sitScale;
@@ -354,6 +371,7 @@ export class CharacterActor extends Container {
     const emoteY =
       this.fsm.state === 'EMOTE' ? (this.def.emoteOffsetY ?? 0) : 0;
     this.y = bounds.groundY + this.def.groundOffset + emoteY;
+    this.sprite.y = this.fsm.state === 'SIT' ? (this.def.sitOffsetY ?? 0) : 0;
 
     // 可穿身，但停點會錯開（見 FSM avoidXs）
     if (this.fsm.state === 'WALK' && this.fsm.targetX != null) {

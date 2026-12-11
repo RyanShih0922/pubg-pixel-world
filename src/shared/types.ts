@@ -123,6 +123,8 @@ export interface ActiveCharacterView {
   lastSeen?: number;
   /** 常駐模式：不因閒置坐下、不離場。 */
   neverInactive?: boolean;
+  /** 圖層優先序：vip(me) > streamer(主播常駐) > manual(手動) > fixed(@固定名單) > normal(一般)。 */
+  layerTier?: 'normal' | 'fixed' | 'manual' | 'streamer' | 'vip';
 }
 
 export type ClientMessage =

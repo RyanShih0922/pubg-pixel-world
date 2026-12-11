@@ -55,6 +55,46 @@ export const DEFAULT_GIFT_RULES: GiftUnlockRule[] = [
     enabled: true,
     conditions: [{ type: 'sessionCoins', min: 1 }],
   },
+  {
+    id: 'unlock_ice_cube_points',
+    name: 'Session gift points ≥ 67 → Ice Cube',
+    characterId: 'ice_cube_01',
+    priority: 50,
+    enabled: false,
+    conditions: [{ type: 'sessionCoins', min: 67 }],
+  },
+  {
+    id: 'unlock_duck_points',
+    name: 'Session gift points ≥ 67 → B-Duck',
+    characterId: 'duck_01',
+    priority: 40,
+    enabled: false,
+    conditions: [{ type: 'sessionCoins', min: 67 }],
+  },
+  {
+    id: 'unlock_fire_mummy_points',
+    name: 'Session gift points ≥ 67 → Fire Mummy',
+    characterId: 'fire_mummy_01',
+    priority: 30,
+    enabled: false,
+    conditions: [{ type: 'sessionCoins', min: 67 }],
+  },
+  {
+    id: 'unlock_ice_mummy_points',
+    name: 'Session gift points ≥ 67 → Ice Mummy',
+    characterId: 'ice_mummy_01',
+    priority: 20,
+    enabled: false,
+    conditions: [{ type: 'sessionCoins', min: 67 }],
+  },
+  {
+    id: 'unlock_miravix_points',
+    name: 'Session gift points ≥ 67 → Miravix X-Suit',
+    characterId: 'miravix_01',
+    priority: 15,
+    enabled: false,
+    conditions: [{ type: 'sessionCoins', min: 67 }],
+  },
 ];
 
 export const GIFT_RULES_VERSION = 'points_v10_purple_vip_only';
@@ -119,4 +159,43 @@ export function evaluateUnlock(
   rules: GiftUnlockRule[] = DEFAULT_GIFT_RULES,
 ): string | null {
   return evaluateAllUnlocks(gift, totals, rules)[0] ?? null;
+}
+
+/** 規則的 sessionCoins 門檻（沒有此條件則 null）。 */
+function sessionMinOf(rule: GiftUnlockRule): number | null {
+  const cond = rule.conditions.find((c) => c.type === 'sessionCoins');
+  return cond && cond.type === 'sessionCoins' ? cond.min : null;
+}
+
+/**
+ * 決定目前要穿的角色：
+ * - 取「最高點數門檻」那一層的所有角色；同點數多隻時隨機抽一隻。
+ * - 若目前穿的角色仍在最高門檻內，保留不變（避免每送一次禮就重抽）。
+ */
+export function pickEquippedCharacter(
+  gift: GiftEventInput,
+  totals: ViewerGiftTotals,
+  rules: GiftUnlockRule[],
+  currentCharacterId: string | null,
+  random: () => number = Math.random,
+): string | null {
+  const matched = [...rules]
+    .filter((r) => r.enabled && r.conditions.every((c) => matchCondition(c, gift, totals)))
+    .sort((a, b) => b.priority - a.priority);
+  if (matched.length === 0) return null;
+
+  const tiered = matched
+    .map((r) => ({ characterId: r.characterId, min: sessionMinOf(r) }))
+    .filter((x): x is { characterId: string; min: number } => x.min != null);
+
+  let pool: string[];
+  if (tiered.length > 0) {
+    const top = Math.max(...tiered.map((x) => x.min));
+    pool = [...new Set(tiered.filter((x) => x.min === top).map((x) => x.characterId))];
+  } else {
+    pool = [matched[0].characterId];
+  }
+
+  if (currentCharacterId && pool.includes(currentCharacterId)) return currentCharacterId;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 }

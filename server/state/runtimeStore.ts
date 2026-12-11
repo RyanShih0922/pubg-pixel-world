@@ -18,6 +18,7 @@ import type {
 import {
   DEFAULT_GIFT_RULES,
   evaluateAllUnlocks,
+  pickEquippedCharacter,
   GIFT_RULES_VERSION,
   HARDCODED_FORCE_HIGHEST_USERNAMES,
   HIGHEST_CHARACTER_ID,
@@ -116,7 +117,14 @@ export class RuntimeStore {
       const rulesVer = getMeta('giftRulesVersion');
       const rules = getMeta('giftRules');
       if (rulesVer === GIFT_RULES_VERSION && rules) {
-        this.giftRules = JSON.parse(rules) as GiftUnlockRule[];
+        const loaded = JSON.parse(rules) as GiftUnlockRule[];
+        // 補上新增角色的預設規則（例如 Ice Cube，預設停用），不覆蓋主播原本改好的點數
+        const existingIds = new Set(loaded.map((r) => r.characterId));
+        const missing = DEFAULT_GIFT_RULES.filter((r) => !existingIds.has(r.characterId));
+        this.giftRules = [...loaded, ...missing];
+        if (missing.length > 0) {
+          setMeta('giftRules', JSON.stringify(this.giftRules));
+        }
       } else {
         // Mummy 改為禮物 ≥1，不再靠進場
         this.giftRules = [...DEFAULT_GIFT_RULES];
@@ -208,14 +216,24 @@ export class RuntimeStore {
           y: 0,
           lastSeen: m.alwaysActive ? now : m.createdAt,
           neverInactive: m.alwaysActive,
+          layerTier: m.alwaysActive ? 'streamer' : 'manual',
         };
       });
 
+    const overrideUsernames = new Set(listUsernameOverrides().map((o) => o.username.toLowerCase()));
     const viewerViews: ActiveCharacterView[] = [...this.active.values()].map((ch) => {
       const v = this.viewers.get(ch.viewerId);
+      const isVip = ch.characterId === HIGHEST_CHARACTER_ID;
+      const isFixed =
+        !isVip &&
+        Boolean(
+          v?.manualOverride ||
+            (v?.username && overrideUsernames.has(v.username.toLowerCase())),
+        );
       return {
         ...ch,
         lastSeen: v?.lastSeen ?? ch.lastSeen ?? now,
+        layerTier: isVip ? 'vip' : isFixed ? 'fixed' : 'normal',
       };
     });
 
@@ -699,8 +717,10 @@ export class RuntimeStore {
     }
 
     if (unlockedList.length > 0) {
-      // unlockedList[0] = 最高優先（例如 10 點 → Shark）
-      const charId = viewer.manualOverride ?? unlockedList[0];
+      // 最高點數門檻：同點數多隻角色時隨機穿一隻；目前穿的仍在最高門檻內則保留
+      const totals = { sessionCoins: viewer.sessionCoins, lifetimeCoins: viewer.lifetimeCoins };
+      const picked = pickEquippedCharacter(gift, totals, this.giftRules, viewer.selectedCharacter);
+      const charId = viewer.manualOverride ?? picked ?? unlockedList[0];
       viewer.selectedCharacter = charId;
     }
 
