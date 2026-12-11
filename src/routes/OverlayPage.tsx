@@ -6,10 +6,12 @@ import type { AppSnapshot, ClientMessage } from '@/shared/types';
 import { RuntimeSocket } from '@/shared/wsClient';
 
 const CHARACTERS = listCharacters();
-const DISPLAY_ORDER = ['mummy_01', 'black_mummy_01', 'pharaoh_01', 'shark_01'];
+const DISPLAY_ORDER = ['mummy_01', 'black_mummy_01', 'pharaoh_01', 'shark_01', 'ice_cube_01'];
+const UNLOCKABLE_IDS = new Set(['mummy_01', 'black_mummy_01', 'pharaoh_01', 'shark_01']);
 const PUBLIC_CHARACTERS = CHARACTERS.filter((c) => c.id !== 'purple_shark_01').sort(
   (a, b) => DISPLAY_ORDER.indexOf(a.id) - DISPLAY_ORDER.indexOf(b.id),
 );
+const UNLOCKABLE_CHARACTERS = PUBLIC_CHARACTERS.filter((c) => UNLOCKABLE_IDS.has(c.id));
 
 function getRulePoints(rules: GiftUnlockRule[], characterId: string): number {
   const rule = rules.find((r) => r.characterId === characterId);
@@ -660,11 +662,11 @@ export function OverlayPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: `repeat(${PUBLIC_CHARACTERS.length}, minmax(0, 1fr))`,
+              gridTemplateColumns: `repeat(${UNLOCKABLE_CHARACTERS.length}, minmax(0, 1fr))`,
               gap: 12,
             }}
           >
-            {PUBLIC_CHARACTERS.map((c) => {
+            {UNLOCKABLE_CHARACTERS.map((c) => {
               const currentVal = draftPoints[c.id] ?? String(getRulePoints(rules, c.id));
               const isEnabled = draftEnabled[c.id] ?? getRuleEnabled(rules, c.id);
               return (
