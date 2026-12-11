@@ -37,6 +37,7 @@ export function OverlayCanvas({ snapshot }: Props) {
         renderer.setWorld(snapshot.currentWorldId);
         renderer.setPaused(snapshot.paused);
         renderer.setPoseOverride(snapshot.poseOverride ?? null);
+        renderer.setGiftRules(snapshot.giftRules);
         renderer.reconcileCharacters(snapshot.activeCharacters);
         renderer.handleAirdropEvent(snapshot.lastAirdrop ?? null);
         renderer.setVictoryStatueActive(snapshot.victoryStatueActive ?? false);
@@ -60,6 +61,7 @@ export function OverlayCanvas({ snapshot }: Props) {
     renderer.setWorld(snapshot.currentWorldId);
     renderer.setPaused(snapshot.paused);
     renderer.setPoseOverride(snapshot.poseOverride ?? null);
+    renderer.setGiftRules(snapshot.giftRules);
     renderer.reconcileCharacters(snapshot.activeCharacters);
     renderer.handleAirdropEvent(snapshot.lastAirdrop ?? null);
     renderer.setVictoryStatueActive(snapshot.victoryStatueActive ?? false);

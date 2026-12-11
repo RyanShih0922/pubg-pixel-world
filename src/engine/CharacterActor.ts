@@ -61,6 +61,7 @@ export class CharacterActor extends Container {
   private lastSeenMs = Date.now();
   private sitAfterMs = 5 * 60_000;
   private neverInactive = false;
+  private customDrawOrder: number | null = null;
   private parachuteSprite: Sprite | null = null;
   private parachuteFrames: Texture[] = [];
   private parachuting = false;
@@ -191,11 +192,23 @@ export class CharacterActor extends Container {
     this.parachuteSprite.texture = this.parachuteFrames[0];
   }
 
+  private syncZIndex(): void {
+    const baseOrder = this.customDrawOrder ?? this.def.drawOrder ?? 0;
+    // 主播常駐手動角色固定在一般角色最前面（90），但仍在最高階角色（purple_shark_01, drawOrder=100）後面
+    this.zIndex = this.neverInactive && baseOrder < 100 ? 90 : baseOrder;
+  }
+
+  setDrawOrder(order: number | null): void {
+    this.customDrawOrder = order;
+    this.syncZIndex();
+  }
+
   /** 同步伺服器最後活動時間；每幀依 sitAfterMs 決定是否坐下。 */
   setActivityClock(lastSeenMs: number, sitAfterMs: number, neverInactive = false): void {
     this.lastSeenMs = lastSeenMs;
     this.sitAfterMs = Math.max(0, sitAfterMs);
     this.neverInactive = neverInactive;
+    this.syncZIndex();
     this.refreshInactiveSit();
   }
 

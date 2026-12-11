@@ -1,5 +1,6 @@
 import { Application, Container } from 'pixi.js';
 import { getCharacter } from '@/characters/registry';
+import type { GiftUnlockRule } from '@/gifts/types';
 import { getWorld } from '@/worlds/registry';
 import { DEFAULT_NAMEPLATE, DEFAULT_SETTINGS } from '@/shared/config';
 import type {
@@ -35,6 +36,7 @@ export class WorldRenderer {
   private disposed = false;
   private worldId: string | null = null;
   private poseOverride: CharacterState | null = null;
+  private dynamicDrawOrder = new Map<string, number>();
   private readonly airdrop = new AirdropEffect();
   private lastAirdropId = 0;
   private readonly victoryStatue = new VictoryStatueEffect();
@@ -92,6 +94,26 @@ export class WorldRenderer {
     this.poseOverride = pose;
     for (const actor of this.actors.values()) {
       actor.setPoseOverride(pose);
+    }
+  }
+
+  /** 依解鎖點數由低到高動態決定一般角色圖層順序（1..89），點數越高站越前面。 */
+  setGiftRules(rules: GiftUnlockRule[]): void {
+    const entries: { characterId: string; min: number }[] = [];
+    for (const rule of rules) {
+      const cond = rule.conditions.find((c) => c.type === 'sessionCoins');
+      if (cond && cond.type === 'sessionCoins') {
+        entries.push({ characterId: rule.characterId, min: cond.min });
+      }
+    }
+    entries.sort((a, b) => a.min - b.min);
+    this.dynamicDrawOrder.clear();
+    entries.forEach((e, idx) => {
+      // 保留 90 給主播常駐、100 給最高階角色
+      this.dynamicDrawOrder.set(e.characterId, Math.min(89, idx + 1));
+    });
+    for (const actor of this.actors.values()) {
+      actor.setDrawOrder(this.dynamicDrawOrder.get(actor.characterId) ?? null);
     }
   }
 
@@ -245,6 +267,7 @@ export class WorldRenderer {
             actor.displayName = view.displayName;
             actor.setNameplateConfig(this.nameplate);
           }
+          actor.setDrawOrder(this.dynamicDrawOrder.get(actor.characterId) ?? null);
           actor.setActivityClock(lastSeen, sitAfter, Boolean(view.neverInactive));
           actor.setPoseOverride(this.poseOverride);
           continue;
@@ -270,6 +293,7 @@ export class WorldRenderer {
           },
           Boolean(view.neverInactive),
         );
+        spawned?.setDrawOrder(this.dynamicDrawOrder.get(view.characterId) ?? null);
         spawned?.setActivityClock(lastSeen, sitAfter, Boolean(view.neverInactive));
         spawned?.setPoseOverride(this.poseOverride);
       }),

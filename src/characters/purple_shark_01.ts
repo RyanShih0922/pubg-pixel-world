@@ -8,7 +8,7 @@ export const purple_shark_01: CharacterDefinition = {
   spriteHeight: 96,
   scale: 1.5,
   sitScale: 0.78,
-  drawOrder: 5,
+  drawOrder: 100,
   anchor: { x: 0.5, y: 1 },
   groundOffset: 0,
   assetBase: '/assets/characters/purple_shark_01',

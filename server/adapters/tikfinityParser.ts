@@ -99,23 +99,42 @@ export function parseTikFinityMessage(rawText: string): ParsedTikEvent[] {
     if (eventType === 'gift') {
       const repeatCount = Math.max(1, num(data.repeatCount, data.repeat_count, data.count) ?? 1);
       const repeatEnd = bool(data.repeatEnd ?? data.repeat_end);
+      const giftDetails = asRecord(data.giftDetails) ?? asRecord(data.extendedGiftInfo) ?? null;
+      const giftType = num(
+        data.giftType,
+        data.gift_type,
+        giftObj.giftType,
+        giftObj.gift_type,
+        giftDetails?.type,
+        giftObj.type,
+      );
       const diamond =
         num(
           giftObj.diamondCount,
           giftObj.diamond_count,
+          giftDetails?.diamondCount,
+          giftDetails?.diamond_count,
           giftObj.coins,
           giftObj.coinValue,
           data.diamondCount,
+          data.diamond_count,
           data.coins,
         ) ?? undefined;
 
-      const streakId = str(data.groupId, data.group_id, data.streakId, data.msgId, data.msg_id);
+      // 只有 giftType === 1（或有明確 groupId/streakId 且未標記非連擊）才是連擊禮物；
+      // 禮物庫／特效禮物（giftType !== 1）常只發一次且 repeatEnd=false，不可當成連擊中忽略
+      const isStreakable =
+        giftType === 1 ||
+        (giftType == null && (data.groupId != null || data.group_id != null || data.streakId != null));
+      const streakId = isStreakable
+        ? str(data.groupId, data.group_id, data.streakId, data.msgId, data.msg_id)
+        : undefined;
       const eventId =
         str(data.msgId, data.msg_id, data.eventId, root.id) ??
         `tf_${randomUUID().slice(0, 10)}`;
 
       // 連擊進行中：保留 streak 資訊但不計幣（由 runtime 依 streakEnd 處理）
-      const isStreakTick = streakId != null && repeatEnd === false;
+      const isStreakTick = isStreakable && streakId != null && repeatEnd === false;
 
       out.push({
         kind: 'gift',
@@ -124,8 +143,15 @@ export function parseTikFinityMessage(rawText: string): ParsedTikEvent[] {
           viewerId,
           username,
           displayName: displayName ?? username ?? viewerId,
-          giftId: str(giftObj.giftId, giftObj.gift_id, data.giftId, data.gift_id),
-          giftName: str(giftObj.giftName, giftObj.gift_name, data.giftName, data.gift_name),
+          giftId: str(giftObj.giftId, giftObj.gift_id, giftDetails?.id, data.giftId, data.gift_id),
+          giftName: str(
+            giftObj.giftName,
+            giftObj.gift_name,
+            giftDetails?.giftName,
+            giftDetails?.name,
+            data.giftName,
+            data.gift_name,
+          ),
           quantity: repeatCount,
           coinValue: diamond,
           streakId: streakId,
