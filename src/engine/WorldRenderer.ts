@@ -6,6 +6,7 @@ import { DEFAULT_NAMEPLATE, DEFAULT_SETTINGS } from '@/shared/config';
 import type {
   ActiveCharacterView,
   AirdropEvent,
+  CarGiftEvent,
   CharacterState,
   NameplateConfig,
   OverlaySettings,
@@ -13,6 +14,7 @@ import type {
 import { AirdropEffect } from './AirdropEffect';
 import { CharacterActor, type ActorSpawnData } from './CharacterActor';
 import { loadCharacterTextures } from './characterTextures';
+import { LuxuryCarEffect } from './LuxuryCarEffect';
 import { SceneManager } from './SceneManager';
 import { VictoryStatueEffect } from './VictoryStatueEffect';
 
@@ -39,8 +41,11 @@ export class WorldRenderer {
   private dynamicDrawOrder = new Map<string, number>();
   private readonly airdrop = new AirdropEffect();
   private lastAirdropId = 0;
+  private readonly carGift = new LuxuryCarEffect();
+  private lastCarGiftId = 0;
   private readonly victoryStatue = new VictoryStatueEffect();
   private victoryStatueActive = false;
+  private stageRoot: Container | null = null;
   private pendingReconcile: ActiveCharacterView[] | null = null;
   private reconciling = false;
   private tickerFn: ((ticker: { deltaMS: number }) => void) | null = null;
@@ -78,7 +83,9 @@ export class WorldRenderer {
     root.addChild(this.scene.root);
     root.addChild(this.airdrop);
     root.addChild(this.victoryStatue);
+    root.addChild(this.carGift);
     app.stage.addChild(root);
+    this.stageRoot = root;
 
     this.app = app;
     this.tickerFn = (ticker) => this.update(ticker.deltaMS);
@@ -123,6 +130,24 @@ export class WorldRenderer {
     // 忽略重載頁面時太久以前的舊事件
     if (Date.now() - ev.at > 15_000) return;
     void this.airdrop.trigger(this.scene.getBounds());
+  }
+
+  handleCarGiftEvent(ev: CarGiftEvent | null): void {
+    if (!ev || ev.id <= this.lastCarGiftId) return;
+    this.lastCarGiftId = ev.id;
+    if (Date.now() - ev.at > 20_000) return;
+    const vehicleId = ev.vehicleId || this.settings.carGiftVehicleId;
+    const cfg = this.settings.carGiftVehicles?.find((v) => v.id === vehicleId);
+    this.carGift.enqueue({
+      viewerName: ev.viewerName,
+      vehicleId,
+      durationMs: cfg?.durationMs ?? this.settings.carGiftDurationMs,
+      maxScale: cfg?.maxScale ?? this.settings.carGiftMaxScale,
+      effectsEnabled: cfg?.effectsEnabled ?? this.settings.carGiftEffectsEnabled !== false,
+      screenShakeEnabled:
+        cfg?.screenShakeEnabled ?? this.settings.carGiftScreenShakeEnabled !== false,
+      soundEnabled: cfg?.soundEnabled ?? this.settings.carGiftSoundEnabled !== false,
+    });
   }
 
   setVictoryStatueActive(active: boolean): void {
@@ -373,6 +398,12 @@ export class WorldRenderer {
     }
     this.airdrop.update(deltaMS, bounds);
     this.victoryStatue.update(deltaMS, bounds);
+    this.carGift.update(deltaMS, bounds);
+    if (this.stageRoot) {
+      const shake = this.carGift.getScreenShake();
+      this.stageRoot.x = shake;
+      this.stageRoot.y = shake * 0.35;
+    }
   }
 
   destroy(): void {

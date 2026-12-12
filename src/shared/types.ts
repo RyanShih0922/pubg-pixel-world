@@ -2,6 +2,17 @@ import type { GiftUnlockRule } from '../gifts/types';
 
 export type CharacterState = 'IDLE' | 'WALK' | 'SIT' | 'EMOTE';
 
+export interface CarGiftVehicleSetting {
+  id: string;
+  enabled: boolean;
+  minCoins: number;
+  durationMs: number;
+  maxScale: number;
+  effectsEnabled: boolean;
+  soundEnabled: boolean;
+  screenShakeEnabled: boolean;
+}
+
 export interface OverlaySettings {
   width: number;
   height: number;
@@ -22,6 +33,24 @@ export interface OverlaySettings {
   airdropEnabled: boolean;
   /** 是否播放空投音效。 */
   airdropSoundEnabled: boolean;
+  /** 任一車輛動畫開啟時為 true（由 carGiftVehicles 同步）。 */
+  carGiftEnabled: boolean;
+  /** 啟用車輛中最低門檻（同步自 carGiftVehicles；給空投互斥用）。 */
+  carGiftMinCoins: number;
+  /** 舊欄位：目前選中／預設車輛 id。 */
+  carGiftVehicleId: string;
+  /** 各車輛獨立設定（開關／門檻／時長／縮放／特效）。 */
+  carGiftVehicles: CarGiftVehicleSetting[];
+  /** @deprecated 已改到各車輛；保留相容。 */
+  carGiftDurationMs: number;
+  /** @deprecated 已改到各車輛；保留相容。 */
+  carGiftMaxScale: number;
+  /** @deprecated 已改到各車輛；保留相容。 */
+  carGiftEffectsEnabled: boolean;
+  /** @deprecated 已改到各車輛；保留相容。 */
+  carGiftScreenShakeEnabled: boolean;
+  /** @deprecated 已改到各車輛；保留相容。 */
+  carGiftSoundEnabled: boolean;
 }
 
 export interface NameplateConfig {
@@ -79,6 +108,15 @@ export interface AirdropEvent {
   coins: number;
 }
 
+export interface CarGiftEvent {
+  id: number;
+  at: number;
+  viewerName: string;
+  giftName: string;
+  coins: number;
+  vehicleId: string;
+}
+
 export interface VictoryStatueEvent {
   id: number;
   at: number;
@@ -105,6 +143,8 @@ export interface AppSnapshot {
   poseOverride: CharacterState | null;
   /** 最近一次送禮觸發的空投事件。 */
   lastAirdrop: AirdropEvent | null;
+  /** 最近一次達標觸發的豪車禮物動畫（可排隊）。 */
+  lastCarGift: CarGiftEvent | null;
   /** 是否開啟勝利雕像（ON = 升起並持續顯示；OFF = 淡出隱藏）。 */
   victoryStatueActive: boolean;
   /** 是否已按下「開始直播」（開啟時才連線／掃描 TikFinity）。 */
@@ -153,6 +193,8 @@ export type ClientMessage =
   | { type: 'toggleManualCharacterAlwaysActive'; id: string; alwaysActive: boolean }
   | { type: 'removeManualCharacter'; id: string }
   | { type: 'setPoseOverride'; pose: CharacterState | null }
+  | { type: 'testCarGift'; viewerName?: string; vehicleId?: string }
+  | { type: 'testAirdrop'; viewerName?: string }
   | { type: 'simulate'; action: SimulateAction };
 
 export type ServerMessage =

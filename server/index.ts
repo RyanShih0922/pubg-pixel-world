@@ -127,6 +127,12 @@ async function main(): Promise<void> {
           case 'setPoseOverride':
             runtimeStore.setPoseOverride(msg.pose);
             break;
+          case 'testCarGift':
+            runtimeStore.testCarGift(msg.viewerName, msg.vehicleId);
+            break;
+          case 'testAirdrop':
+            runtimeStore.testAirdrop(msg.viewerName);
+            break;
           default:
             send(ws, { type: 'error', message: 'Unknown message type' });
         }

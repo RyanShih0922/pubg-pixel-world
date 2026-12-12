@@ -1,4 +1,29 @@
-import type { NameplateConfig, OverlaySettings } from './types';
+import type { CarGiftVehicleSetting, NameplateConfig, OverlaySettings } from './types';
+
+export function defaultCarGiftVehicleSetting(id: string): CarGiftVehicleSetting {
+  if (id === 'gold_private_jet') {
+    return {
+      id,
+      enabled: true,
+      minCoins: 500,
+      durationMs: 8000,
+      maxScale: 1,
+      effectsEnabled: true,
+      soundEnabled: true,
+      screenShakeEnabled: true,
+    };
+  }
+  return {
+    id,
+    enabled: true,
+    minCoins: 100,
+    durationMs: 5000,
+    maxScale: 1,
+    effectsEnabled: true,
+    soundEnabled: true,
+    screenShakeEnabled: true,
+  };
+}
 
 export const DEFAULT_SETTINGS: OverlaySettings = {
   width: 1080,
@@ -18,6 +43,18 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   airdropMinCoins: 10,
   airdropEnabled: true,
   airdropSoundEnabled: true,
+  carGiftEnabled: true,
+  carGiftMinCoins: 100,
+  carGiftVehicleId: 'bentley_ice_blue',
+  carGiftVehicles: [
+    defaultCarGiftVehicleSetting('bentley_ice_blue'),
+    defaultCarGiftVehicleSetting('gold_private_jet'),
+  ],
+  carGiftDurationMs: 5000,
+  carGiftMaxScale: 1,
+  carGiftEffectsEnabled: true,
+  carGiftScreenShakeEnabled: true,
+  carGiftSoundEnabled: true,
 };
 
 export const DEFAULT_NAMEPLATE: NameplateConfig = {

@@ -40,6 +40,7 @@ export function OverlayCanvas({ snapshot }: Props) {
         renderer.setGiftRules(snapshot.giftRules);
         renderer.reconcileCharacters(snapshot.activeCharacters);
         renderer.handleAirdropEvent(snapshot.lastAirdrop ?? null);
+        renderer.handleCarGiftEvent(snapshot.lastCarGift ?? null);
         renderer.setVictoryStatueActive(snapshot.victoryStatueActive ?? false);
       }
     })();
@@ -64,6 +65,7 @@ export function OverlayCanvas({ snapshot }: Props) {
     renderer.setGiftRules(snapshot.giftRules);
     renderer.reconcileCharacters(snapshot.activeCharacters);
     renderer.handleAirdropEvent(snapshot.lastAirdrop ?? null);
+    renderer.handleCarGiftEvent(snapshot.lastCarGift ?? null);
     renderer.setVictoryStatueActive(snapshot.victoryStatueActive ?? false);
   }, [snapshot]);
 

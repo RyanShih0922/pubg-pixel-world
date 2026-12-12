@@ -1,0 +1,19 @@
+{
+  "id": "bentley_ice_blue",
+  "displayName": "Bentley",
+  "canvas": {
+    "w": 164,
+    "h": 77
+  },
+  "targetHeight": 65,
+  "frames": {
+    "approach": 4,
+    "drive": 8,
+    "exit": 4,
+    "trail": 4,
+    "smoke": 4,
+    "ice": 4
+  },
+  "assetVersion": 7,
+  "source": "source_sheet.png"
+}

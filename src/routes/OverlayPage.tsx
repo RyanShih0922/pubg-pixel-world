@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { listCharacters } from '@/characters/registry';
 import type { GiftUnlockRule } from '@/gifts/types';
 import { OverlayCanvas } from '@/overlay/OverlayCanvas';
-import type { AppSnapshot, ClientMessage } from '@/shared/types';
+import { defaultCarGiftVehicleSetting } from '@/shared/config';
+import type { AppSnapshot, CarGiftVehicleSetting, ClientMessage } from '@/shared/types';
 import { RuntimeSocket } from '@/shared/wsClient';
+import { listVehicles } from '@/vehicles/registry';
 
 const CHARACTERS = listCharacters();
 const DISPLAY_ORDER = ['mummy_01', 'black_mummy_01', 'fire_mummy_01', 'ice_mummy_01', 'pharaoh_01', 'miravix_01', 'shark_01', 'ice_cube_01', 'duck_01'];
 const PUBLIC_CHARACTERS = CHARACTERS.filter((c) => c.id !== 'purple_shark_01').sort(
   (a, b) => DISPLAY_ORDER.indexOf(a.id) - DISPLAY_ORDER.indexOf(b.id),
 );
+const VEHICLES = listVehicles();
 
 const UI_THEME_KEY = 'overlayUiTheme';
 type UiTheme = 'dark' | 'light';
@@ -209,7 +212,11 @@ function ToggleSwitch({
 
 export function OverlayPage() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
-  const [activeTab, setActiveTab] = useState<'unlock' | 'airdrop' | 'whitelist' | 'manual'>('unlock');
+  const [activeTab, setActiveTab] = useState<
+    'unlock' | 'gifts' | 'whitelist' | 'manual'
+  >('unlock');
+  const [carMinDrafts, setCarMinDrafts] = useState<Record<string, string>>({});
+  const [airdropDraft, setAirdropDraft] = useState<string | null>(null);
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => readUiTheme());
   const [username, setUsername] = useState('');
   const [characterId, setCharacterId] = useState(PUBLIC_CHARACTERS[0]?.id ?? 'mummy_01');
@@ -219,8 +226,6 @@ export function OverlayPage() {
   const [draftPoints, setDraftPoints] = useState<Record<string, string>>({});
   const [draftEnabled, setDraftEnabled] = useState<Record<string, boolean>>({});
   const [savedToast, setSavedToast] = useState(false);
-  const [airdropDraft, setAirdropDraft] = useState<string | null>(null);
-  const [airdropSaved, setAirdropSaved] = useState(false);
   const socketRef = useRef<RuntimeSocket | null>(null);
 
   const t = THEMES[uiTheme];
@@ -335,17 +340,6 @@ export function OverlayPage() {
     send({ type: 'setGiftRules', rules: withPriority });
     setSavedToast(true);
     window.setTimeout(() => setSavedToast(false), 1800);
-  };
-
-  const saveAirdrop = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!snapshot) return;
-    const raw = airdropDraft ?? String(snapshot.settings.airdropMinCoins);
-    const num = Math.min(9999, Math.max(1, Math.floor(Number(raw) || 1)));
-    send({ type: 'updateSettings', settings: { airdropMinCoins: num } });
-    setAirdropDraft(null);
-    setAirdropSaved(true);
-    window.setTimeout(() => setAirdropSaved(false), 1800);
   };
 
   const charName = (id: string) =>
@@ -714,7 +708,7 @@ export function OverlayPage() {
             {(
               [
                 { id: 'unlock', label: '角色解鎖點數' },
-                { id: 'airdrop', label: '空投設定' },
+                { id: 'gifts', label: '送禮動畫' },
                 {
                   id: 'whitelist',
                   label:
@@ -757,91 +751,245 @@ export function OverlayPage() {
             })}
           </div>
 
-          {activeTab === 'airdrop' && snapshot && (
-            <form onSubmit={saveAirdrop} style={cardStyle}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 14,
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>空投設定</div>
-                  <div style={{ fontSize: 11, color: t.textSoft, marginTop: 2 }}>
-                    單次或連擊送禮達標掉落空投
-                  </div>
-                </div>
-                <ToggleSwitch
-                  checked={snapshot.settings.airdropEnabled}
-                  theme={t}
-                  label={snapshot.settings.airdropEnabled ? '空投：開' : '空投：關'}
-                  onChange={(next) =>
-                    send({ type: 'updateSettings', settings: { airdropEnabled: next } })
-                  }
-                />
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  flexWrap: 'wrap',
-                  opacity: snapshot.settings.airdropEnabled ? 1 : 0.55,
-                }}
-              >
-                <label
+          {activeTab === 'gifts' && snapshot && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={cardStyle}>
+                <div
                   style={{
-                    display: 'inline-flex',
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: 8,
-                    fontSize: 12,
-                    color: t.textMuted,
+                    justifyContent: 'space-between',
+                    marginBottom: 14,
+                    gap: 10,
                   }}
                 >
-                  <span>單次送禮 ≥</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={9999}
-                    step={1}
-                    disabled={!snapshot.settings.airdropEnabled}
-                    value={airdropDraft ?? String(snapshot.settings.airdropMinCoins)}
-                    onChange={(e) => setAirdropDraft(e.target.value)}
-                    style={{
-                      ...controlStyle,
-                      width: 78,
-                      padding: '6px 8px',
-                      background: t.inputBg,
-                    }}
+                  <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>空投</div>
+                  <ToggleSwitch
+                    checked={snapshot.settings.airdropEnabled}
+                    theme={t}
+                    label={snapshot.settings.airdropEnabled ? '空投：開' : '空投：關'}
+                    onChange={(next) =>
+                      send({ type: 'updateSettings', settings: { airdropEnabled: next } })
+                    }
                   />
-                  <span>幣</span>
-                </label>
-
-                <ToggleSwitch
-                  checked={snapshot.settings.airdropSoundEnabled !== false}
-                  theme={t}
-                  label={
-                    snapshot.settings.airdropSoundEnabled !== false ? '音效：開' : '音效：關'
-                  }
-                  onChange={(next) =>
-                    send({ type: 'updateSettings', settings: { airdropSoundEnabled: next } })
-                  }
-                />
-
-                <button type="submit" style={primaryBtnStyle}>
-                  儲存
-                </button>
-                {airdropSaved && (
-                  <span style={{ color: t.ok, fontSize: 12, fontWeight: 600 }}>
-                    已套用 ✓
-                  </span>
-                )}
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    flexWrap: 'wrap',
+                    opacity: snapshot.settings.airdropEnabled ? 1 : 0.55,
+                  }}
+                >
+                  <label style={fieldLabelStyle}>
+                    <span>最低幣數</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={99999}
+                      step={1}
+                      disabled={!snapshot.settings.airdropEnabled}
+                      value={airdropDraft ?? String(snapshot.settings.airdropMinCoins)}
+                      onChange={(e) => setAirdropDraft(e.target.value)}
+                      onBlur={() => {
+                        const raw =
+                          airdropDraft ?? String(snapshot.settings.airdropMinCoins);
+                        const num = Math.min(99999, Math.max(1, Math.floor(Number(raw) || 10)));
+                        send({ type: 'updateSettings', settings: { airdropMinCoins: num } });
+                        setAirdropDraft(null);
+                      }}
+                      style={{ ...controlStyle, width: 96, background: t.inputBg }}
+                    />
+                  </label>
+                  <ToggleSwitch
+                    checked={snapshot.settings.airdropSoundEnabled !== false}
+                    theme={t}
+                    label={
+                      snapshot.settings.airdropSoundEnabled !== false ? '音效：開' : '音效：關'
+                    }
+                    onChange={(next) =>
+                      send({ type: 'updateSettings', settings: { airdropSoundEnabled: next } })
+                    }
+                  />
+                  <button
+                    type="button"
+                    disabled={!snapshot.settings.airdropEnabled}
+                    onClick={() =>
+                      send({ type: 'testAirdrop', viewerName: 'Test Drop' })
+                    }
+                    style={{
+                      ...primaryBtnStyle,
+                      background: '#2563eb',
+                      border: '1px solid #3b82f6',
+                      opacity: snapshot.settings.airdropEnabled ? 1 : 0.5,
+                      marginLeft: 'auto',
+                    }}
+                  >
+                    測試
+                  </button>
+                </div>
               </div>
-            </form>
+
+              {VEHICLES.map((v) => {
+                const cfg: CarGiftVehicleSetting =
+                  snapshot.settings.carGiftVehicles?.find((c) => c.id === v.id) ??
+                  defaultCarGiftVehicleSetting(v.id);
+                const off = cfg.enabled === false;
+                const patchVehicle = (partial: Partial<CarGiftVehicleSetting>) => {
+                  const vehicles = VEHICLES.map((item) => {
+                    const cur =
+                      snapshot.settings.carGiftVehicles?.find((c) => c.id === item.id) ??
+                      defaultCarGiftVehicleSetting(item.id);
+                    return item.id === v.id ? { ...cur, ...partial, id: v.id } : cur;
+                  });
+                  send({ type: 'updateSettings', settings: { carGiftVehicles: vehicles } });
+                };
+                return (
+                  <div key={v.id} style={cardStyle}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 14,
+                        gap: 10,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>
+                        {v.displayName}
+                      </div>
+                      <ToggleSwitch
+                        checked={!off}
+                        theme={t}
+                        label={!off ? '動畫：開' : '動畫：關'}
+                        onChange={(next) => patchVehicle({ enabled: next })}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        opacity: off ? 0.55 : 1,
+                      }}
+                    >
+                      <label style={fieldLabelStyle}>
+                        <span>最低幣數</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={99999}
+                          step={1}
+                          disabled={off}
+                          value={carMinDrafts[v.id] ?? String(cfg.minCoins ?? 100)}
+                          onChange={(e) =>
+                            setCarMinDrafts((prev) => ({ ...prev, [v.id]: e.target.value }))
+                          }
+                          onBlur={() => {
+                            const raw = carMinDrafts[v.id] ?? String(cfg.minCoins ?? 100);
+                            const num = Math.min(
+                              99999,
+                              Math.max(1, Math.floor(Number(raw) || 100)),
+                            );
+                            patchVehicle({ minCoins: num });
+                            setCarMinDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[v.id];
+                              return next;
+                            });
+                          }}
+                          style={{ ...controlStyle, width: 96, background: t.inputBg }}
+                        />
+                      </label>
+
+                      <label style={fieldLabelStyle}>
+                        <span>動畫時長</span>
+                        <select
+                          disabled={off}
+                          value={cfg.durationMs ?? 5000}
+                          onChange={(e) =>
+                            patchVehicle({ durationMs: Number(e.target.value) })
+                          }
+                          style={{ ...controlStyle, minWidth: 110 }}
+                        >
+                          {[3500, 5000, 6500, 8000].map((ms) => (
+                            <option key={ms} value={ms}>
+                              {(ms / 1000).toFixed(1)} 秒
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label style={fieldLabelStyle}>
+                        <span>最大縮放</span>
+                        <select
+                          disabled={off}
+                          value={Number((cfg.maxScale ?? 1).toFixed(1))}
+                          onChange={(e) =>
+                            patchVehicle({ maxScale: Number(e.target.value) })
+                          }
+                          style={{ ...controlStyle, minWidth: 90 }}
+                        >
+                          {[0.7, 0.85, 1.0, 1.15, 1.3, 1.5].map((s) => (
+                            <option key={s} value={s}>
+                              {s.toFixed(2)}x
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <ToggleSwitch
+                        checked={cfg.effectsEnabled !== false}
+                        theme={t}
+                        label={cfg.effectsEnabled !== false ? '特效：開' : '特效：關'}
+                        onChange={(next) => patchVehicle({ effectsEnabled: next })}
+                      />
+
+                      <ToggleSwitch
+                        checked={cfg.soundEnabled !== false}
+                        theme={t}
+                        label={cfg.soundEnabled !== false ? '音效：開' : '音效：關'}
+                        onChange={(next) => patchVehicle({ soundEnabled: next })}
+                      />
+
+                      <ToggleSwitch
+                        checked={cfg.screenShakeEnabled !== false}
+                        theme={t}
+                        label={
+                          cfg.screenShakeEnabled !== false ? '震動：開' : '震動：關'
+                        }
+                        onChange={(next) => patchVehicle({ screenShakeEnabled: next })}
+                      />
+
+                      <button
+                        type="button"
+                        disabled={off}
+                        onClick={() =>
+                          send({
+                            type: 'testCarGift',
+                            viewerName: 'Test Driver',
+                            vehicleId: v.id,
+                          })
+                        }
+                        style={{
+                          ...primaryBtnStyle,
+                          background: '#2563eb',
+                          border: '1px solid #3b82f6',
+                          opacity: off ? 0.5 : 1,
+                          marginLeft: 'auto',
+                        }}
+                      >
+                        測試
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
 
           {activeTab === 'unlock' && (

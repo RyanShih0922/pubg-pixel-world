@@ -3,10 +3,12 @@ import {
   DEFAULT_NAMEPLATE,
   DEFAULT_SETTINGS,
   DEFAULT_WORLD_ID,
+  defaultCarGiftVehicleSetting,
 } from '../../src/shared/config.ts';
 import type {
   ActiveCharacterView,
   AppSnapshot,
+  CarGiftVehicleSetting,
   CharacterState,
   ManualCharacterItem,
   NameplateConfig,
@@ -26,6 +28,7 @@ import {
 } from '../../src/gifts/rules.ts';
 import type { GiftEventInput, GiftUnlockRule } from '../../src/gifts/types.ts';
 import { DuplicateEventGuard } from '../../src/events/duplicateGuard.ts';
+import { getDefaultVehicleId, listVehicles } from '../../src/vehicles/registry.ts';
 import { listWorlds } from '../../src/worlds/registry.ts';
 import {
   addUnlock,
@@ -78,6 +81,8 @@ export class RuntimeStore {
   private manualX = new Map<string, number>();
   private airdropSeq = 0;
   private lastAirdrop: AppSnapshot['lastAirdrop'] = null;
+  private carGiftSeq = 0;
+  private lastCarGift: AppSnapshot['lastCarGift'] = null;
   victoryStatueActive = false;
   streamActive = false;
   private viewers = new Map<string, ViewerRecord>();
@@ -90,6 +95,102 @@ export class RuntimeStore {
     this.loadPersistedSettings();
   }
 
+  private normalizeCarGiftVehicleRow(
+    id: string,
+    row: Partial<CarGiftVehicleSetting> | undefined,
+  ): CarGiftVehicleSetting {
+    const base = defaultCarGiftVehicleSetting(id);
+    const legacyDuration = this.settings.carGiftDurationMs;
+    const legacyScale = this.settings.carGiftMaxScale;
+    const minCoins = Math.floor(Number(row?.minCoins));
+    const durationMs = Math.floor(Number(row?.durationMs ?? legacyDuration));
+    const maxScale = Number(row?.maxScale ?? legacyScale);
+    return {
+      id,
+      enabled: row?.enabled !== false,
+      minCoins: Number.isFinite(minCoins)
+        ? Math.min(99999, Math.max(1, minCoins))
+        : base.minCoins,
+      durationMs: Number.isFinite(durationMs)
+        ? Math.min(12000, Math.max(2500, durationMs))
+        : base.durationMs,
+      maxScale: Number.isFinite(maxScale)
+        ? Math.min(2.2, Math.max(0.4, maxScale))
+        : base.maxScale,
+      effectsEnabled:
+        row?.effectsEnabled !== undefined
+          ? Boolean(row.effectsEnabled)
+          : this.settings.carGiftEffectsEnabled !== false,
+      soundEnabled:
+        row?.soundEnabled !== undefined
+          ? Boolean(row.soundEnabled)
+          : this.settings.carGiftSoundEnabled !== false,
+      screenShakeEnabled:
+        row?.screenShakeEnabled !== undefined
+          ? Boolean(row.screenShakeEnabled)
+          : this.settings.carGiftScreenShakeEnabled !== false,
+    };
+  }
+
+  private sanitizeCarGiftVehicles(raw: unknown): CarGiftVehicleSetting[] {
+    const known = listVehicles();
+    const byId = new Map<string, Partial<CarGiftVehicleSetting>>();
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item !== 'object') continue;
+        const row = item as Partial<CarGiftVehicleSetting>;
+        const id = String(row.id ?? '');
+        if (!known.some((v) => v.id === id)) continue;
+        byId.set(id, row);
+      }
+    }
+    // Migrate legacy single-vehicle / multi-id settings
+    const legacyIds = (this.settings as OverlaySettings & { carGiftVehicleIds?: string[] })
+      .carGiftVehicleIds;
+    if (byId.size === 0 && Array.isArray(legacyIds)) {
+      for (const id of legacyIds) {
+        if (!known.some((v) => v.id === id)) continue;
+        byId.set(id, {
+          id,
+          enabled: true,
+          minCoins: this.settings.carGiftMinCoins || 100,
+        });
+      }
+    }
+    return known.map((v) => this.normalizeCarGiftVehicleRow(v.id, byId.get(v.id)));
+  }
+
+  private syncCarGiftVehicleDerived(settings: OverlaySettings = this.settings): void {
+    const vehicles = this.sanitizeCarGiftVehicles(settings.carGiftVehicles);
+    settings.carGiftVehicles = vehicles;
+    const enabled = vehicles.filter((v) => v.enabled);
+    settings.carGiftEnabled = enabled.length > 0;
+    const mins = enabled.map((v) => v.minCoins);
+    settings.carGiftMinCoins =
+      mins.length > 0 ? Math.min(...mins) : DEFAULT_SETTINGS.carGiftMinCoins;
+    const top =
+      enabled.sort((a, b) => b.minCoins - a.minCoins)[0] ??
+      vehicles[0] ??
+      defaultCarGiftVehicleSetting(getDefaultVehicleId());
+    settings.carGiftVehicleId = top.id;
+    // Keep legacy shared fields mirrored from the top-tier enabled vehicle
+    settings.carGiftDurationMs = top.durationMs;
+    settings.carGiftMaxScale = top.maxScale;
+    settings.carGiftEffectsEnabled = top.effectsEnabled;
+    settings.carGiftSoundEnabled = top.soundEnabled;
+    settings.carGiftScreenShakeEnabled = top.screenShakeEnabled;
+  }
+
+  /** Highest enabled vehicle threshold the gift reaches, or null. */
+  private resolveCarGiftVehicle(totalCoins: number): CarGiftVehicleSetting | null {
+    const hits = this.sanitizeCarGiftVehicles(this.settings.carGiftVehicles).filter(
+      (v) => v.enabled && totalCoins >= v.minCoins,
+    );
+    if (hits.length === 0) return null;
+    hits.sort((a, b) => b.minCoins - a.minCoins || a.id.localeCompare(b.id));
+    return hits[0] ?? null;
+  }
+
   private loadPersistedSettings(): void {
     try {
       const raw = getMeta('settings');
@@ -100,6 +201,15 @@ export class RuntimeStore {
       }
       if (this.settings.inactivityMs === 5 * 60 * 1000) {
         this.settings.inactivityMs = DEFAULT_SETTINGS.inactivityMs;
+      }
+      this.syncCarGiftVehicleDerived();
+      // 一次性遷移：私人飛機預設時長 8 秒
+      if (getMeta('jetDurationVer') !== '8s') {
+        this.settings.carGiftVehicles = this.settings.carGiftVehicles.map((v) =>
+          v.id === 'gold_private_jet' ? { ...v, durationMs: 8000 } : v,
+        );
+        this.syncCarGiftVehicleDerived();
+        setMeta('jetDurationVer', '8s');
       }
       // 一次性遷移：Top N 改為 6（之後可在 Settings 自行調整，不會再被覆寫）
       if (getMeta('maxActiveVer') !== '6') {
@@ -255,6 +365,7 @@ export class RuntimeStore {
       rawEvents: this.rawEvents.slice(0, 40),
       poseOverride: this.poseOverride,
       lastAirdrop: this.lastAirdrop,
+      lastCarGift: this.lastCarGift,
       victoryStatueActive: this.victoryStatueActive,
       streamActive: this.streamActive,
     };
@@ -363,6 +474,67 @@ export class RuntimeStore {
     this.emit();
   }
 
+  private emitCarGift(input: {
+    viewerName: string;
+    giftName: string;
+    coins: number;
+    vehicleId?: string;
+  }): void {
+    const known = new Set(listVehicles().map((v) => v.id));
+    const requested = input.vehicleId?.trim();
+    // Explicit vehicleId from test/gift always wins when recognized
+    const vehicleId =
+      requested && known.has(requested)
+        ? requested
+        : (this.resolveCarGiftVehicle(input.coins)?.id ??
+          this.settings.carGiftVehicleId ??
+          getDefaultVehicleId());
+    this.lastCarGift = {
+      id: ++this.carGiftSeq,
+      at: Date.now(),
+      viewerName: input.viewerName,
+      giftName: input.giftName,
+      coins: input.coins,
+      vehicleId,
+    };
+    this.emit();
+  }
+
+  /** Overlay 手動測試空投動畫（不計入觀眾點數）。 */
+  testAirdrop(viewerName?: string): void {
+    this.lastAirdrop = {
+      id: ++this.airdropSeq,
+      at: Date.now(),
+      viewerName: (viewerName ?? 'Test Drop').trim() || 'Test Drop',
+      giftName: 'Test Airdrop',
+      coins: this.settings.airdropMinCoins,
+    };
+    this.pushRawEvent({
+      at: Date.now(),
+      direction: 'system',
+      summary: `Airdrop test → ${this.lastAirdrop.viewerName}`,
+    });
+  }
+
+  /** Overlay 手動測試豪車動畫（不計入觀眾點數）。 */
+  testCarGift(viewerName?: string, vehicleId?: string): void {
+    const requested = vehicleId?.trim();
+    const cfg = this.sanitizeCarGiftVehicles(this.settings.carGiftVehicles).find(
+      (v) => v.id === requested,
+    );
+    this.emitCarGift({
+      viewerName: (viewerName ?? 'Test Driver').trim() || 'Test Driver',
+      giftName: 'Test Car Gift',
+      coins: cfg?.minCoins ?? this.settings.carGiftMinCoins,
+      vehicleId: requested,
+    });
+    this.pushRawEvent({
+      at: Date.now(),
+      direction: 'system',
+      summary: `Car gift test → ${this.lastCarGift?.viewerName ?? 'Test'} (${this.lastCarGift?.vehicleId ?? '?'})`,
+    });
+  }
+
   clearActive(): void {
     this.active.clear();
     for (const v of this.viewers.values()) v.activeInstanceId = null;
@@ -381,11 +553,50 @@ export class RuntimeStore {
     const next: Partial<OverlaySettings> = { ...partial };
     if (next.airdropMinCoins !== undefined) {
       const n = Math.floor(Number(next.airdropMinCoins));
-      next.airdropMinCoins = Number.isFinite(n) ? Math.min(9999, Math.max(1, n)) : DEFAULT_SETTINGS.airdropMinCoins;
+      next.airdropMinCoins = Number.isFinite(n)
+        ? Math.min(99999, Math.max(1, n))
+        : DEFAULT_SETTINGS.airdropMinCoins;
     }
     if (next.airdropEnabled !== undefined) next.airdropEnabled = Boolean(next.airdropEnabled);
     if (next.airdropSoundEnabled !== undefined) next.airdropSoundEnabled = Boolean(next.airdropSoundEnabled);
+    if (next.carGiftEnabled !== undefined) next.carGiftEnabled = Boolean(next.carGiftEnabled);
+    if (next.carGiftVehicles !== undefined) {
+      next.carGiftVehicles = this.sanitizeCarGiftVehicles(next.carGiftVehicles);
+    } else if (next.carGiftMinCoins !== undefined) {
+      const n = Math.floor(Number(next.carGiftMinCoins));
+      const minCoins = Number.isFinite(n)
+        ? Math.min(99999, Math.max(1, n))
+        : DEFAULT_SETTINGS.carGiftMinCoins;
+      next.carGiftMinCoins = minCoins;
+      // Legacy shared min → apply to lowest/default vehicle
+      const primary = this.settings.carGiftVehicleId || getDefaultVehicleId();
+      next.carGiftVehicles = this.sanitizeCarGiftVehicles(this.settings.carGiftVehicles).map(
+        (v) => (v.id === primary ? { ...v, minCoins } : v),
+      );
+    }
+    if (next.carGiftDurationMs !== undefined) {
+      const n = Math.floor(Number(next.carGiftDurationMs));
+      next.carGiftDurationMs = Number.isFinite(n)
+        ? Math.min(12000, Math.max(2500, n))
+        : DEFAULT_SETTINGS.carGiftDurationMs;
+    }
+    if (next.carGiftMaxScale !== undefined) {
+      const n = Number(next.carGiftMaxScale);
+      next.carGiftMaxScale = Number.isFinite(n)
+        ? Math.min(2.2, Math.max(0.4, n))
+        : DEFAULT_SETTINGS.carGiftMaxScale;
+    }
+    if (next.carGiftEffectsEnabled !== undefined) {
+      next.carGiftEffectsEnabled = Boolean(next.carGiftEffectsEnabled);
+    }
+    if (next.carGiftScreenShakeEnabled !== undefined) {
+      next.carGiftScreenShakeEnabled = Boolean(next.carGiftScreenShakeEnabled);
+    }
+    if (next.carGiftSoundEnabled !== undefined) {
+      next.carGiftSoundEnabled = Boolean(next.carGiftSoundEnabled);
+    }
     this.settings = { ...this.settings, ...next };
+    this.syncCarGiftVehicleDerived();
     this.persistSettings();
     this.emit();
   }
@@ -685,7 +896,19 @@ export class RuntimeStore {
       typeof gift.coinValue === 'number' && Number.isFinite(gift.coinValue)
         ? gift.coinValue * Math.max(1, gift.quantity)
         : 0;
-    if (this.settings.airdropEnabled && totalCoins >= this.settings.airdropMinCoins) {
+    // 豪車／飛機：達標播最高門檻那台；未達任一車輛但 ≥ 空投門檻才播空投
+    const vehicleHit = this.resolveCarGiftVehicle(totalCoins);
+    if (vehicleHit) {
+      this.emitCarGift({
+        viewerName: viewer.displayName,
+        giftName: gift.giftName ?? 'Gift',
+        coins: totalCoins,
+        vehicleId: vehicleHit.id,
+      });
+    } else if (
+      this.settings.airdropEnabled &&
+      totalCoins >= this.settings.airdropMinCoins
+    ) {
       this.lastAirdrop = {
         id: ++this.airdropSeq,
         at: Date.now(),

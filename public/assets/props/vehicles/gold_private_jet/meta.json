@@ -1,0 +1,19 @@
+{
+  "id": "gold_private_jet",
+  "displayName": "Private Jet",
+  "canvas": {
+    "w": 222,
+    "h": 105
+  },
+  "targetHeight": 89,
+  "frames": {
+    "approach": 4,
+    "drive": 8,
+    "exit": 4,
+    "trail": 4,
+    "smoke": 4,
+    "ice": 4
+  },
+  "assetVersion": 1,
+  "source": "source_sheet.png"
+}
