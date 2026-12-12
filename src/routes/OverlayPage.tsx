@@ -347,12 +347,26 @@ export function OverlayPage() {
 
   const isLive = snapshot?.streamActive ?? false;
   const isConnected = isLive && snapshot?.tikfinityStatus === 'connected';
-  const statusDotColor = !isLive ? '#71717a' : isConnected ? '#4ade80' : '#facc15';
+  const endpoint = snapshot?.settings.tikfinityEndpoint ?? '';
+  const usingMock = endpoint.includes(':21214');
+  const statusDotColor = !isLive
+    ? '#71717a'
+    : isConnected
+      ? usingMock
+        ? '#facc15'
+        : '#4ade80'
+      : snapshot?.tikfinityStatus === 'error'
+        ? '#f87171'
+        : '#facc15';
   const statusText = !isLive
     ? '待機中（未掃描）'
     : isConnected
-      ? '已連線 TikFinity'
-      : '掃描連線中…';
+      ? usingMock
+        ? '已連線 Mock（不是真直播）'
+        : '已連線 TikFinity'
+      : snapshot?.tikfinityStatus === 'error'
+        ? '連線失敗（請開 TikFinity Desktop）'
+        : '掃描連線中…';
 
   const cardStyle: React.CSSProperties = {
     boxSizing: 'border-box',
@@ -405,29 +419,20 @@ export function OverlayPage() {
         background: 'transparent',
       }}
     >
-      {/* OBS 擷取帶：整列保持透明，不套用主題底色 */}
+      {/* OBS / TikTok 擷取帶：固定左上對齊（勿置中，否則寬度>1080 時左側會是空的透明區） */}
       <div
         style={{
           margin: 0,
           padding: 0,
-          width: '100%',
+          width,
+          maxWidth: '100%',
           height,
           flexShrink: 0,
           overflow: 'hidden',
           background: 'transparent',
         }}
       >
-        <div
-          style={{
-            margin: '0 auto',
-            width,
-            height,
-            overflow: 'hidden',
-            background: 'transparent',
-          }}
-        >
-          <OverlayCanvas snapshot={snapshot} />
-        </div>
+        <OverlayCanvas snapshot={snapshot} />
       </div>
 
       {/* 下方控制區：整頁寬度套用深色／一般底色 */}
@@ -515,19 +520,35 @@ export function OverlayPage() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  padding: '5px 11px',
-                  borderRadius: 999,
-                  background: t.warnBg,
-                  border: `1px solid ${t.warnBorder}`,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: t.warnText,
-                }}
-              >
-                ⚠ 開播前請先按「開始直播」
-              </span>
+              {usingMock ? (
+                <span
+                  style={{
+                    padding: '5px 11px',
+                    borderRadius: 999,
+                    background: t.warnBg,
+                    border: `1px solid ${t.warnBorder}`,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: t.warnText,
+                  }}
+                >
+                  ⚠ 目前是 Mock 21214，真直播請到 Admin → Settings 改成 21213
+                </span>
+              ) : (
+                <span
+                  style={{
+                    padding: '5px 11px',
+                    borderRadius: 999,
+                    background: t.warnBg,
+                    border: `1px solid ${t.warnBorder}`,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: t.warnText,
+                  }}
+                >
+                  ⚠ 開播前請先按「開始直播」
+                </span>
+              )}
               <button
                 type="button"
                 aria-label={uiTheme === 'dark' ? '切換為一般介面' : '切換為深色介面'}

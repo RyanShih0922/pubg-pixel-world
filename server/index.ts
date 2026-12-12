@@ -148,8 +148,8 @@ async function main(): Promise<void> {
     startMockTikFinityServer(MOCK_TF_PORT, HOST);
   }
 
-  // 開發預設 Mock 21214；真直播改 Settings → ws://127.0.0.1:21213/
-  // 預設待機不自動掃描 TikFinity，等實況主按下「開始直播」才啟動連線
+  // 預設連真 TikFinity 21213（見 settings.tikfinityEndpoint）；Mock 21214 僅本機測試用，不會自動當連線目標
+  // 預設待機不自動掃描，等實況主按下「開始直播」才啟動連線
   tikfinityAdapter.stop();
 
   // 在場估計：定時清掉超過 inactivityMs 未活動的角色（兩分鐘掃一次即可）
