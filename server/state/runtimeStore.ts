@@ -384,6 +384,7 @@ export class RuntimeStore {
       next.airdropMinCoins = Number.isFinite(n) ? Math.min(9999, Math.max(1, n)) : DEFAULT_SETTINGS.airdropMinCoins;
     }
     if (next.airdropEnabled !== undefined) next.airdropEnabled = Boolean(next.airdropEnabled);
+    if (next.airdropSoundEnabled !== undefined) next.airdropSoundEnabled = Boolean(next.airdropSoundEnabled);
     this.settings = { ...this.settings, ...next };
     this.persistSettings();
     this.emit();

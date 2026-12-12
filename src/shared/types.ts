@@ -20,6 +20,8 @@ export interface OverlaySettings {
   airdropMinCoins: number;
   /** 是否啟用空投（關閉後送禮不會掉空投）。 */
   airdropEnabled: boolean;
+  /** 是否播放空投音效。 */
+  airdropSoundEnabled: boolean;
 }
 
 export interface NameplateConfig {

@@ -172,6 +172,7 @@ export class WorldRenderer {
 
   updateSettings(partial: Partial<OverlaySettings>): void {
     this.settings = { ...this.settings, ...partial };
+    this.airdrop.setSoundEnabled(this.settings.airdropSoundEnabled !== false);
     if (!this.app) return;
 
     if (partial.width != null || partial.height != null) {

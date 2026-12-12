@@ -17,6 +17,7 @@ const EMPTY: AppSnapshot = {
     paused: false,
     airdropMinCoins: 10,
     airdropEnabled: true,
+    airdropSoundEnabled: true,
   },
   nameplate: {
     visible: true,

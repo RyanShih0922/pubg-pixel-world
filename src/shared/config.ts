@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: OverlaySettings = {
   paused: false,
   airdropMinCoins: 10,
   airdropEnabled: true,
+  airdropSoundEnabled: true,
 };
 
 export const DEFAULT_NAMEPLATE: NameplateConfig = {

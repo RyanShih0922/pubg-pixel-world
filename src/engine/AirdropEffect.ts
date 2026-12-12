@@ -84,11 +84,16 @@ export class AirdropEffect extends Container {
   private baseScale = 0.58;
   private holdIndefinitely = false;
   private targetX: number | null = null;
+  private soundEnabled = true;
 
   constructor() {
     super();
     this.visible = false;
     this.zIndex = 500;
+  }
+
+  setSoundEnabled(enabled: boolean): void {
+    this.soundEnabled = enabled;
   }
 
   async setVictoryHold(active: boolean, bounds: WorldBounds): Promise<void> {
@@ -141,7 +146,7 @@ export class AirdropEffect extends Container {
     this.frameIndex = 0;
     this.sprite.texture = this.frames[0];
     this.sprite.scale.set(this.baseScale);
-    playAirdropSound();
+    if (this.soundEnabled) playAirdropSound();
   }
 
   update(deltaMS: number, bounds: WorldBounds): void {
