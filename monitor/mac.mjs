@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const prompt = `
-set answer to display dialog "Pixel World 遠端唯讀監控（選用）" & return & return & "程式運行期間（含未開播時）會向開發者傳送連線狀態、角色門檻、觀眾暱稱、點數、角色和送禮紀錄，保留約七天。" & return & return & "只貼上你信任的開發者提供的配對碼，或按略過繼續啟動。" default answer "" with hidden answer buttons {"略過", "停用", "下一步"} default button "下一步" giving up after 60
+set answer to display dialog "Pixel World 遠端唯讀監控（選用）" & return & return & "程式運行期間（含未開播時）會向開發者傳送連線狀態、角色門檻、觀眾暱稱、點數、角色和送禮紀錄，保留約七天。" & return & return & "只貼上你信任的開發者提供的配對碼，按略過後可雙擊 Monitor-Setup.command 重新配對。" default answer "" with hidden answer buttons {"略過", "停用", "下一步"} default button "下一步" giving up after 60
 if gave up of answer then return "timeout"
 if button returned of answer is "略過" then return "skip"
 if button returned of answer is "停用" then return "off"
@@ -19,7 +19,7 @@ function dialog(script) {
 }
 export function setupMac(home, first, ask) {
   const file=join(home,'.pixel-world-monitor');
-  const seen=file+'.dismissed';
+  const seen=file+'.dismissed-v2';
   if(first && (existsSync(file)||existsSync(seen))) return;
   const code=ask(prompt);
   if(code==='timeout') return;
@@ -29,7 +29,7 @@ export function setupMac(home, first, ask) {
     return;
   }
   if(!/^[a-z0-9]{20}\|sb_publishable_[\w-]+\|[a-f0-9-]{72}$/.test(code)){
-    ask('display dialog "配對碼格式錯誤，設定未變更。請重新啟動再試。" buttons {"好"} giving up after 6');
+    ask('display dialog "配對碼格式錯誤，設定未變更。請雙擊 Monitor-Setup.command 再試。" buttons {"好"} giving up after 6');
     return;
   }
   const ref=code.split('|')[0];
