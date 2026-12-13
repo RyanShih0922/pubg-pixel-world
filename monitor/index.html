@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel World · 直播監控</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1019;color:#edf2fa;font:15px/1.6 system-ui;margin:4vh auto;padding:0 4%;max-width:1250px}
+header,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+b,small{color:#6ae2c1;letter-spacing:.08em}h1{margin:.2em 0;font-size:28px}h2{font-size:17px;margin-top:24px}
+form,article,.panel{background:#131d2b;border:1px solid #263448;border-radius:12px;padding:18px;overflow:auto}
+form{max-width:440px;margin:8vh auto}input,select,button{font:inherit;border-radius:7px;border:1px solid #344358;background:#0d1623;color:inherit;padding:8px 12px;max-width:100%}
+input{display:block;width:100%;margin:4px 0 16px}button{cursor:pointer;background:#75e9c6;color:#09231a;font-weight:700}button:disabled{opacity:.45}
+article{flex:1;min-width:156px;color:#a3b4cb}strong{display:block;font-size:21px;color:white}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}td,th{padding:9px;border-bottom:1px solid #243045}th,p{color:#a3b4cb}
+#msg{color:#ffca87}span{display:inline-block;background:#21334a;margin:4px;padding:4px 10px;border-radius:6px}
+</style>
+<header><div><b>PIXEL WORLD　/　READ ONLY</b><h1>直播監控</h1></div><button hidden id="logout">登出</button></header>
+<div id="msg" role="status"></div>
+<form id="login"><h2>開發者登入</h2>
+<label>Supabase Project Ref<input id="ref" required pattern="[a-z0-9]{20}"></label>
+<label>Publishable key<input id="pub" required pattern="sb_publishable_[a-zA-Z0-9_\-]+"></label>
+<label>開發者信箱<input id="email" type="email" required></label>
+<label>密碼<input id="pass" type="password" required autocomplete="current-password"></label>
+<button id="enter">登入監控台</button></form>
+<main hidden>
+<div class="row"><select aria-label="主播" id="device"></select><p id="sync"></p></div>
+<div class="row" id="cards"></div>
+<h2>已啟用角色 · 場次門檻</h2><div id="rules"></div>
+<h2>送禮紀錄</h2><div class="panel"><table id="events"></table></div>
+<div class="row"><button id="newer">較新</button><p id="page"></p><button id="older">較早</button></div>
+<h2>近期觀眾 · 最多 100 位</h2><div class="panel"><table id="viewers"></table></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), main=document.querySelector('main');
+let base,key,jwt,timer,busy=false,page=0,anchor='';
+const el=(tag,value)=>{const n=document.createElement(tag);n.textContent=value??'—';return n};
+function table(id,heads,rows){
+ const tr=el('tr','');tr.append(...heads.map(h=>el('th',h)));
+ $(id).replaceChildren(tr,...rows.map(row=>{const r=el('tr','');r.append(...row.map(x=>el('td',x)));return r}));
+}
+async function api(path,body){
+ const headers={apikey:key,'Content-Type':'application/json'};
+ if(jwt)headers.Authorization='Bearer '+jwt;
+ const res=await fetch(base+path,{headers,method:body?'POST':'GET',body:body&&JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+ if(!res.ok)throw Error(res.status);
+ return res.status===204?null:res.json();
+}
+$('logout').onclick=async()=>{clearInterval(timer);main.hidden=true;try{await api('/auth/v1/logout?scope=local',{})}finally{location.reload()}};
+$('login').onsubmit=async e=>{
+ e.preventDefault();$('enter').disabled=true;$('msg').textContent='';
+ base='https://'+$('ref').value+'.supabase.co';key=$('pub').value;
+ try{
+  const auth=await api('/auth/v1/token?grant_type=password',{email:$('email').value,password:$('pass').value});
+  jwt=auth.access_token;$('pass').value='';$('login').hidden=true;$('logout').hidden=false;
+  timer=setInterval(refresh,5000);refresh();
+ }catch{$('msg').textContent='登入失敗，請檢查專案、公開金鑰及帳密。'}
+ finally{$('enter').disabled=false}
+};
+$('device').onchange=()=>{page=0;main.hidden=true;refresh()};
+$('newer').onclick=()=>{page=Math.max(0,page-1);refresh()};
+$('older').onclick=()=>{page++;refresh()};
+async function refresh(){
+ if(busy)return;
+ busy=true;
+ try{
+  const all=await api('/rest/v1/pw_live?select=*&order=device');
+  if(!all.length){main.hidden=true;$('msg').textContent='尚無配對裝置回報。請確認帳號、配對碼及主播程式。';return}
+  const d=$('device'),item=all.find(r=>r.device===d.value)||all[0],s=item.state;
+  d.replaceChildren(...all.map(r=>el('option',r.device)));d.value=item.device;
+  const current=page;
+  if(!current)anchor=item.updated_at;
+  const logs=await api('/rest/v1/pw_events?select=detail&device=eq.'+encodeURIComponent(d.value)+'&received_at=lte.'+encodeURIComponent(anchor)+'&order=received_at.desc,seq.desc&limit=51&offset='+current*50);
+  if(d.value!==item.device||page!==current)return;
+  const last=new Date(item.updated_at),stale=Date.now()-last>30000;
+  $('msg').textContent=stale?'超過 30 秒未收到回報，以下為最後一次資料。':'';
+  $('sync').textContent='最後同步 '+last.toLocaleString()+' · 每 5 秒更新';
+  $('cards').replaceChildren(...[['直播開關',s.live?'開啟':'關閉'],['TikFinity',s.connection],['記憶體內觀眾',s.count],['運行時間',Math.floor(s.uptime/60)+' 分'],['佇列溢出',s.dropped]].map(([k,v])=>{const card=el('article',k);card.append(el('strong',v));return card}));
+  $('rules').replaceChildren(...s.rules.map(r=>el('span',r.role+' · '+(r.min??'其他條件'))));
+  table('events',['時間','暱稱','禮物','數量','單價','處理結果','場次','計分時角色'],logs.slice(0,50).map(({detail:g})=>[new Date(g.at).toLocaleString(),g.name,g.gift,g.qty,g.unit,g.status,g.total,g.role]));
+  $('older').disabled=logs.length<51;$('newer').disabled=!current;$('page').textContent='第 '+(current+1)+' 頁';
+  table('viewers',['暱稱','場次','累計','已選角色','手動指定','在畫面中'],s.viewers.map(v=>[v.name,v.session,v.lifetime,v.role,v.manual?'是':'否',v.active?'是':'否']));
+  main.hidden=false;
+ }catch(e){
+  if(e.message==='401'){clearInterval(timer);main.hidden=true;$('msg').textContent='登入已過期，請重新整理後登入。'}
+  else $('msg').textContent='同步失敗，顯示的資料可能已過期。將自動重試。';
+ }finally{busy=false}
+}
+</script></html>

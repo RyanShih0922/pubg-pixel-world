@@ -1,3 +1,4 @@
+import { monitor } from '../monitor.ts';
 import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_NAMEPLATE,
@@ -860,16 +861,36 @@ export class RuntimeStore {
     if (manualChanged || topChanged) this.emit();
   }
 
+  monitorState() {
+    const viewers = [...this.viewers.values()].filter(v => !v.simulated);
+    return {
+      connection: this.tikfinityStatus, live: this.streamActive, uptime: Math.floor(process.uptime()),
+      count: viewers.length,
+      rules: this.giftRules.filter(r=>r.enabled).slice(0,40).map(r=>({
+        role:r.characterId.slice(0,64), min:r.conditions.find(c=>c.type==='sessionCoins')?.min
+      })),
+      viewers: viewers.sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,100).map(v=>({
+        name:(v.displayName===v.viewerId ? v.username || '—' : v.displayName).slice(0,64), session:v.sessionCoins, lifetime:v.lifetimeCoins,
+        role:v.selectedCharacter?.slice(0,64), manual:!!v.manualOverride,
+        active:!!v.activeInstanceId && this.active.has(v.activeInstanceId)
+      }))
+    };
+  }
+
   handleGift(gift: GiftEventInput & { simulated?: boolean }): void {
     const streakKey =
       gift.streakId != null
         ? `streak:${gift.streakId}:${gift.quantity}:${gift.streakEnd ? 'end' : 'tick'}`
         : `gift:${gift.eventId}`;
 
-    if (!this.dupGuard.accept(streakKey)) return;
+    if (!this.dupGuard.accept(streakKey)) {
+      monitor.record(gift, '重複略過');
+      return;
+    }
 
     // 連擊進行中：不計幣／不解鎖，等 streakEnd
     if (gift.streakId && gift.streakEnd === false) {
+      monitor.record(gift, '等待結算');
       this.pushRawEvent({
         at: Date.now(),
         direction: 'system',
@@ -959,6 +980,8 @@ export class RuntimeStore {
       manualOverride: viewer.manualOverride,
     });
 
+    monitor.record(gift, Number.isFinite(gift.coinValue) ? '已計分' : '缺少幣值',
+      viewer.sessionCoins, viewer.selectedCharacter);
     // 分數變動後重算 Top N（新人進榜會擠掉末位）
     this.reconcileTopCharacters();
     this.emit();

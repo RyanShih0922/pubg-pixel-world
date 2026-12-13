@@ -1,3 +1,4 @@
+import { monitor } from './monitor.ts';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,7 @@ const enableMock = process.env.MOCK_TIKFINITY !== '0';
 
 async function main(): Promise<void> {
   getDb(); // init sqlite
+  monitor.start(() => runtimeStore.monitorState());
 
   const app = express();
   app.use(cors({ origin: true }));
