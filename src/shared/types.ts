@@ -229,15 +229,6 @@ export type SimulateAction =
       /** 測試用：這筆送禮的時間。 */
       at?: number;
     }
-  | {
-      kind: 'tikfinityMock';
-      username?: string;
-      displayName?: string;
-      giftId?: string;
-      giftName?: string;
-      quantity?: number;
-      coinValue?: number;
-    }
   | { kind: 'join'; viewerId?: string; username?: string; displayName?: string }
   | { kind: 'activity'; viewerId: string }
   | { kind: 'inactivity'; viewerId: string }

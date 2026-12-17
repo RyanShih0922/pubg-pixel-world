@@ -52,7 +52,7 @@ import {
   setUsernameOverride,
   upsertViewer,
 } from '../db/database.ts';
-import { makeMockTikFinityGift, parseTikFinityMessage } from '../adapters/tikfinityParser.ts';
+import { parseTikFinityMessage } from '../adapters/tikfinityParser.ts';
 
 interface ViewerRecord {
   viewerId: string;
@@ -1239,19 +1239,6 @@ export class RuntimeStore {
             simulated: true,
           });
         }
-        break;
-      }
-      case 'tikfinityMock': {
-        const json = makeMockTikFinityGift({
-          uniqueId: action.username,
-          nickname: action.displayName,
-          giftName: action.giftName ?? 'Rose',
-          giftId: action.giftId,
-          diamondCount: action.coinValue ?? 1,
-          repeatCount: action.quantity ?? 1,
-          repeatEnd: true,
-        });
-        this.ingestTikFinityRaw(json);
         break;
       }
       case 'activity': {

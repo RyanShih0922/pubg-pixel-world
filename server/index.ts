@@ -7,7 +7,6 @@ import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMessage, ServerMessage } from '../src/shared/types.ts';
 import { tikfinityAdapter } from './adapters/tikfinityAdapter.ts';
-import { startMockTikFinityServer } from './adapters/mockTikfinityServer.ts';
 import { getDb } from './db/database.ts';
 import { apiRouter } from './routes/api.ts';
 import { runtimeStore } from './state/runtimeStore.ts';
@@ -16,9 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 3000);
-const MOCK_TF_PORT = Number(process.env.MOCK_TIKFINITY_PORT ?? 21214);
 const isProd = process.env.NODE_ENV === 'production';
-const enableMock = process.env.MOCK_TIKFINITY !== '0';
 
 async function main(): Promise<void> {
   getDb(); // init sqlite
@@ -146,12 +143,7 @@ async function main(): Promise<void> {
     ws.on('close', () => unsub());
   });
 
-  if (enableMock) {
-    startMockTikFinityServer(MOCK_TF_PORT, HOST);
-  }
-
-  // 開發預設 Mock 21214；真直播改 Settings → ws://127.0.0.1:21213/
-  // 預設待機不自動掃描 TikFinity，等實況主按下「開始直播」才啟動連線
+  // 預設待機不自動掃描 TikFinity，等實況主按下「開始直播」才連上 21213
   tikfinityAdapter.stop();
 
   // 在場估計：定時清掉超過 inactivityMs 未活動的角色（兩分鐘掃一次即可）
@@ -160,10 +152,6 @@ async function main(): Promise<void> {
   server.listen(PORT, HOST, () => {
     console.log(`[pixel-world] listening on http://${HOST}:${PORT}`);
     console.log(`[pixel-world] overlay  http://${HOST}:${PORT}/overlay`);
-    console.log(`[pixel-world] admin    http://${HOST}:${PORT}/admin`);
-    if (enableMock) {
-      console.log(`[pixel-world] mock TF  ws://${HOST}:${MOCK_TF_PORT}/ (no live needed)`);
-    }
   });
 }
 
