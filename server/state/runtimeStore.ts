@@ -15,6 +15,7 @@ import type {
   NameplateConfig,
   OverlaySettings,
   RawEventLogItem,
+  SessionGiftItem,
   SimulateAction,
   ViewerListItem,
 } from '../../src/shared/types.ts';
@@ -33,6 +34,7 @@ import { getDefaultVehicleId, listVehicles } from '../../src/vehicles/registry.t
 import { listWorlds } from '../../src/worlds/registry.ts';
 import {
   addUnlock,
+  applyRegularLiveReset,
   clearUsernameOverride,
   deleteSimulatedUsernameOverrides,
   deleteSimulatedViewers,
@@ -41,11 +43,11 @@ import {
   getViewer,
   insertGiftTx,
   listGiftHistory,
+  listGiftsSince,
   listUnlocks,
   listUsernameOverrides,
   listViewers,
   normalizeTikTokUsername,
-  resetSessionCoins,
   setMeta,
   setUsernameOverride,
   upsertViewer,
@@ -86,11 +88,13 @@ export class RuntimeStore {
   private lastCarGift: AppSnapshot['lastCarGift'] = null;
   victoryStatueActive = false;
   streamActive = false;
+  private liveStartedAt: number | null = null;
   private viewers = new Map<string, ViewerRecord>();
   private active = new Map<string, ActiveCharacterView>();
   private readonly dupGuard = new DuplicateEventGuard();
   private listeners = new Set<(snap: AppSnapshot) => void>();
   private rawEvents: RawEventLogItem[] = [];
+  private sessionGifts: SessionGiftItem[] = [];
 
   constructor() {
     this.loadPersistedSettings();
@@ -270,8 +274,7 @@ export class RuntimeStore {
             }));
         }
       }
-      // 新直播場次：session 幣歸零（lifetime 保留）；清掉模擬器殘留的 @ 固定名單
-      resetSessionCoins();
+      // 模擬器殘留的 @ 固定名單不帶進下一場。一般觀眾的角色與本場點數在按下「開始直播」時重置。
       deleteSimulatedUsernameOverrides();
     } catch (err) {
       console.warn('[runtime] failed to load persisted settings', err);
@@ -364,6 +367,7 @@ export class RuntimeStore {
       usernameOverrides: listUsernameOverrides(),
       manualCharacters: [...this.manualCharacters],
       rawEvents: this.rawEvents.slice(0, 40),
+      sessionGifts: this.sessionGifts.slice(0, 40),
       poseOverride: this.poseOverride,
       lastAirdrop: this.lastAirdrop,
       lastCarGift: this.lastCarGift,
@@ -465,9 +469,98 @@ export class RuntimeStore {
     this.emit();
   }
 
+  debugReport() {
+    const since = this.liveStartedAt;
+    const gifts = (since == null ? [] : listGiftsSince(since, 800)).map((row) => {
+      const quantity = Math.max(1, row.quantity || 1);
+      const unit = row.coin_value;
+      return {
+        at: new Date(row.created_at).toISOString(),
+        name: row.display_name || row.username || row.viewer_id,
+        username: row.username,
+        gift: row.gift_name || '禮物',
+        quantity,
+        unit,
+        points: unit == null ? null : unit * quantity,
+        simulated: row.simulated === 1,
+      };
+    });
+    return {
+      exportedAt: new Date().toISOString(),
+      liveStartedAt: since == null ? null : new Date(since).toISOString(),
+      note:
+        since == null
+          ? '尚未按下開始直播，所以沒有這一場的送禮明細。'
+          : '這一場從按下開始直播之後的送禮，最多 800 筆。本場點數是目前累計。',
+      tikfinity: this.tikfinityStatus,
+      streamActive: this.streamActive,
+      maxOnScreen: this.settings.maxActiveCharacters,
+      rules: this.giftRules.map((rule) => {
+        const cond = rule.conditions.find((c) => c.type === 'sessionCoins');
+        return {
+          characterId: rule.characterId,
+          enabled: rule.enabled,
+          sessionPoints: cond && cond.type === 'sessionCoins' ? cond.min : null,
+        };
+      }),
+      viewers: this.buildViewerList().map((viewer) => ({
+        name: viewer.displayName,
+        username: viewer.username ?? null,
+        sessionPoints: viewer.sessionCoins,
+        lifetimePoints: viewer.lifetimeCoins,
+        unlocked: viewer.unlockedCharacters,
+        wearing: viewer.selectedCharacter,
+        manual: viewer.manualOverride,
+        onScreen: viewer.active,
+        simulated: viewer.simulated,
+      })),
+      onScreen: [...this.active.values()].map((character) => ({
+        name: character.displayName,
+        characterId: character.characterId,
+        simulated: character.simulated,
+      })),
+      gifts,
+    };
+  }
+
   setStreamActive(active: boolean): void {
+    const starting = active && !this.streamActive;
     this.streamActive = active;
+    if (starting) this.beginLiveSession();
     this.emit();
+  }
+
+  /** 按下開始直播：一般觀眾只保留這一場之後新解鎖的角色。 */
+  private beginLiveSession(): void {
+    this.liveStartedAt = Date.now();
+    this.sessionGifts = [];
+    applyRegularLiveReset(HARDCODED_FORCE_HIGHEST_USERNAMES, HIGHEST_CHARACTER_ID);
+    this.active.clear();
+    for (const viewer of this.viewers.values()) {
+      viewer.sessionCoins = 0;
+      viewer.activeInstanceId = null;
+      const key = viewer.username ? normalizeTikTokUsername(viewer.username) : '';
+      const kept =
+        (key && HARDCODED_FORCE_HIGHEST_USERNAMES.has(key) ? HIGHEST_CHARACTER_ID : null) ??
+        (key ? getUsernameOverride(key) : null) ??
+        viewer.manualOverride;
+      if (kept) {
+        viewer.manualOverride = kept;
+        viewer.selectedCharacter = kept;
+        viewer.unlockedCharacters = new Set([kept]);
+      } else {
+        viewer.manualOverride = null;
+        viewer.selectedCharacter = null;
+        viewer.unlockedCharacters = new Set();
+      }
+    }
+    this.reconcileTopCharacters();
+    console.log('[pixel-world] 新場次：一般觀眾的角色與本場點數已重置');
+    this.pushRawEvent({
+      at: Date.now(),
+      direction: 'system',
+      summary: '新場次：一般觀眾的角色與本場點數已重置',
+    });
   }
 
   setVictoryStatue(active: boolean): void {
@@ -980,6 +1073,22 @@ export class RuntimeStore {
       manualOverride: viewer.manualOverride,
     });
 
+    const coins =
+      typeof gift.coinValue === 'number' && Number.isFinite(gift.coinValue)
+        ? gift.coinValue * Math.max(1, gift.quantity)
+        : null;
+    this.sessionGifts.unshift({
+      id: gift.eventId,
+      at: Number.isFinite(gift.timestamp) ? gift.timestamp : Date.now(),
+      viewerId: viewer.viewerId,
+      name: (viewer.displayName || viewer.username || '—').slice(0, 64),
+      gift: (gift.giftName || '禮物').slice(0, 80),
+      quantity: Math.max(1, gift.quantity || 1),
+      coins,
+      simulated: Boolean(gift.simulated),
+    });
+    if (this.sessionGifts.length > 40) this.sessionGifts.length = 40;
+
     monitor.record(gift, Number.isFinite(gift.coinValue) ? '已計分' : '缺少幣值',
       viewer.sessionCoins, viewer.selectedCharacter);
     // 分數變動後重算 Top N（新人進榜會擠掉末位）
@@ -1126,7 +1235,7 @@ export class RuntimeStore {
             giftName: action.giftName ?? 'Rose',
             quantity: action.quantity ?? 1,
             coinValue: action.coinValue ?? 1,
-            timestamp: Date.now(),
+            timestamp: action.at ?? Date.now(),
             simulated: true,
           });
         }

@@ -21,13 +21,7 @@ export type DbViewer = {
   simulated: number;
 };
 
-let db: DatabaseSync | null = null;
-
-export function getDb(): DatabaseSync {
-  if (db) return db;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  db = new DatabaseSync(DB_PATH);
-  db.exec(`
+const SCHEMA = `
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS viewers (
       viewer_id TEXT PRIMARY KEY,
@@ -68,7 +62,19 @@ export function getDb(): DatabaseSync {
       character_id TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
-  `);
+`;
+
+let db: DatabaseSync | null = null;
+
+export function initSchema(database: DatabaseSync): void {
+  database.exec(SCHEMA);
+}
+
+export function getDb(): DatabaseSync {
+  if (db) return db;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  db = new DatabaseSync(DB_PATH);
+  initSchema(db);
   return db;
 }
 
@@ -270,8 +276,96 @@ export function listGiftHistory(viewerId: string, limit = 50) {
     .all(viewerId, limit);
 }
 
+export function listGiftsSince(since: number, limit = 800) {
+  return getDb()
+    .prepare(
+      `SELECT g.created_at, g.gift_name, g.quantity, g.coin_value, g.simulated,
+              g.viewer_id, v.display_name, v.username
+       FROM gift_transactions g
+       LEFT JOIN viewers v ON v.viewer_id = g.viewer_id
+       WHERE g.created_at >= ?
+       ORDER BY g.created_at DESC
+       LIMIT ?`,
+    )
+    .all(since, limit) as {
+    created_at: number;
+    gift_name: string | null;
+    quantity: number;
+    coin_value: number | null;
+    simulated: number;
+    viewer_id: string;
+    display_name: string | null;
+    username: string | null;
+  }[];
+}
+
 export function resetSessionCoins(): void {
   getDb().prepare('UPDATE viewers SET session_coins = 0').run();
+}
+
+/**
+ * 新的一場直播：一般觀眾清掉本場點數與禮物解鎖。
+ * 程式寫死的 VIP、@ 固定名單、以及已指定的手動角色保留該角色。累計點數保留。
+ */
+export function applyRegularLiveReset(
+  hardcodedUsernames: ReadonlySet<string>,
+  highestCharacterId: string,
+  database: DatabaseSync = getDb(),
+): void {
+  const overrides = new Map(
+    (
+      database
+        .prepare('SELECT username, character_id FROM username_overrides')
+        .all() as { username: string; character_id: string }[]
+    ).map((row) => [normalizeTikTokUsername(row.username), row.character_id]),
+  );
+  const rows = database
+    .prepare('SELECT viewer_id, username, manual_override FROM viewers')
+    .all() as {
+    viewer_id: string;
+    username: string | null;
+    manual_override: string | null;
+  }[];
+
+  const deleteUnlocks = database.prepare('DELETE FROM unlocks WHERE viewer_id = ?');
+  const insertUnlock = database.prepare(
+    `INSERT OR IGNORE INTO unlocks (viewer_id, character_id, unlocked_at) VALUES (?, ?, ?)`,
+  );
+  const keepViewer = database.prepare(
+    `UPDATE viewers
+     SET session_coins = 0, selected_character = ?, manual_override = ?
+     WHERE viewer_id = ?`,
+  );
+  const resetViewer = database.prepare(
+    `UPDATE viewers SET session_coins = 0, selected_character = NULL WHERE viewer_id = ?`,
+  );
+
+  database.exec('BEGIN');
+  try {
+    const now = Date.now();
+    for (const row of rows) {
+      const key = row.username ? normalizeTikTokUsername(row.username) : '';
+      const kept =
+        (key && hardcodedUsernames.has(key) ? highestCharacterId : null) ??
+        (key ? overrides.get(key) ?? null : null) ??
+        row.manual_override;
+      deleteUnlocks.run(row.viewer_id);
+      if (kept) {
+        insertUnlock.run(row.viewer_id, kept, now);
+        keepViewer.run(kept, kept, row.viewer_id);
+      } else {
+        resetViewer.run(row.viewer_id);
+      }
+    }
+    database.exec('COMMIT');
+  } catch (err) {
+    try {
+      database.exec('ROLLBACK');
+    } catch {
+      // 交易尚未開始時略過
+    }
+    throw err;
+  }
 }
 
 export function deleteSimulatedUsernameOverrides(): void {

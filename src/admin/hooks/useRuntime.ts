@@ -71,6 +71,7 @@ const EMPTY: AppSnapshot = {
   usernameOverrides: [],
   manualCharacters: [],
   rawEvents: [],
+  sessionGifts: [],
   poseOverride: null,
   lastAirdrop: null,
   lastCarGift: null,

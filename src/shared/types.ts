@@ -71,6 +71,18 @@ export interface RawEventLogItem {
   summary: string;
 }
 
+/** 這一場已計分的送禮，給主播在控制區查看。 */
+export interface SessionGiftItem {
+  id: string;
+  at: number;
+  viewerId: string;
+  name: string;
+  gift: string;
+  quantity: number;
+  coins: number | null;
+  simulated: boolean;
+}
+
 export interface ViewerListItem {
   viewerId: string;
   username?: string;
@@ -139,6 +151,8 @@ export interface AppSnapshot {
   /** 主播手動新增的角色（可設定常駐不閒置、不離場）。 */
   manualCharacters: ManualCharacterItem[];
   rawEvents: RawEventLogItem[];
+  /** 按下開始直播之後的送禮，新的在前。 */
+  sessionGifts: SessionGiftItem[];
   /** Dashboard 測試：強制所有場上角色姿勢；null = 自動。 */
   poseOverride: CharacterState | null;
   /** 最近一次送禮觸發的空投事件。 */
@@ -212,6 +226,8 @@ export type SimulateAction =
       quantity?: number;
       coinValue?: number;
       repeat?: number;
+      /** 測試用：這筆送禮的時間。 */
+      at?: number;
     }
   | {
       kind: 'tikfinityMock';

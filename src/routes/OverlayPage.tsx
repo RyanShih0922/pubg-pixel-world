@@ -3,7 +3,7 @@ import { listCharacters } from '@/characters/registry';
 import type { GiftUnlockRule } from '@/gifts/types';
 import { OverlayCanvas } from '@/overlay/OverlayCanvas';
 import { defaultCarGiftVehicleSetting } from '@/shared/config';
-import type { AppSnapshot, CarGiftVehicleSetting, ClientMessage } from '@/shared/types';
+import type { AppSnapshot, CarGiftVehicleSetting, ClientMessage, SessionGiftItem } from '@/shared/types';
 import { RuntimeSocket } from '@/shared/wsClient';
 import { listVehicles } from '@/vehicles/registry';
 
@@ -144,6 +144,28 @@ function getRulePoints(rules: GiftUnlockRule[], characterId: string): number {
   return cond && cond.type === 'sessionCoins' ? cond.min : 67;
 }
 
+function sessionPeople(gifts: SessionGiftItem[]) {
+  const grouped = new Map<
+    string,
+    { viewerId: string; name: string; simulated: boolean; total: number; gifts: SessionGiftItem[] }
+  >();
+  for (const gift of gifts) {
+    const key = gift.viewerId || gift.name;
+    let person = grouped.get(key);
+    if (!person) {
+      person = { viewerId: key, name: gift.name, simulated: gift.simulated, total: 0, gifts: [] };
+      grouped.set(key, person);
+    }
+    person.gifts.push(gift);
+    if (gift.coins != null) person.total += gift.coins;
+    if (!gift.simulated) person.simulated = false;
+  }
+  for (const person of grouped.values()) person.gifts.sort((a, b) => b.at - a.at);
+  return [...grouped.values()].sort(
+    (a, b) => b.total - a.total || b.gifts[0].at - a.gifts[0].at,
+  );
+}
+
 function getRuleEnabled(rules: GiftUnlockRule[], characterId: string): boolean {
   const rule = rules.find((r) => r.characterId === characterId);
   return rule ? rule.enabled : false;
@@ -213,8 +235,8 @@ function ToggleSwitch({
 export function OverlayPage() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [activeTab, setActiveTab] = useState<
-    'unlock' | 'gifts' | 'whitelist' | 'manual'
-  >('unlock');
+    'unlock' | 'session' | 'gifts' | 'whitelist' | 'manual'
+  >('session');
   const [carMinDrafts, setCarMinDrafts] = useState<Record<string, string>>({});
   const [airdropDraft, setAirdropDraft] = useState<string | null>(null);
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => readUiTheme());
@@ -226,9 +248,25 @@ export function OverlayPage() {
   const [draftPoints, setDraftPoints] = useState<Record<string, string>>({});
   const [draftEnabled, setDraftEnabled] = useState<Record<string, boolean>>({});
   const [savedToast, setSavedToast] = useState(false);
+  const [giftView, setGiftView] = useState<'time' | 'person'>('time');
+  const [openGifter, setOpenGifter] = useState<string | null>(null);
   const socketRef = useRef<RuntimeSocket | null>(null);
 
   const t = THEMES[uiTheme];
+
+  async function downloadDebugLog() {
+    const response = await fetch('/api/debug-log');
+    if (!response.ok) return;
+    const data = await response.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '');
+    link.href = url;
+    link.download = `pixel-world-debug-${stamp}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     document.body.classList.add('overlay-mode');
@@ -468,25 +506,30 @@ export function OverlayPage() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => send({ type: 'setStreamActive', active: !isLive })}
-                style={{
-                  padding: '9px 18px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: '#ffffff',
-                  background: isLive ? '#dc2626' : '#16a34a',
-                  border: `1px solid ${isLive ? '#ef4444' : '#22c55e'}`,
-                  borderRadius: 9,
-                  cursor: 'pointer',
-                  boxShadow: isLive
-                    ? '0 0 0 3px rgba(220, 38, 38, 0.18)'
-                    : '0 0 0 3px rgba(22, 163, 74, 0.18)',
-                }}
-              >
-                {isLive ? '⏹ 停止直播（斷開 TikFinity）' : '▶ 開始直播（連線 TikFinity）'}
-              </button>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => send({ type: 'setStreamActive', active: !isLive })}
+                  style={{
+                    padding: '9px 18px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: '#ffffff',
+                    background: isLive ? '#dc2626' : '#16a34a',
+                    border: `1px solid ${isLive ? '#ef4444' : '#22c55e'}`,
+                    borderRadius: 9,
+                    cursor: 'pointer',
+                    boxShadow: isLive
+                      ? '0 0 0 3px rgba(220, 38, 38, 0.18)'
+                      : '0 0 0 3px rgba(22, 163, 74, 0.18)',
+                  }}
+                >
+                  {isLive ? '⏹ 停止直播（斷開 TikFinity）' : '▶ 開始直播（連線 TikFinity）'}
+                </button>
+                <span style={{ fontSize: 11, lineHeight: 1.3, color: t.textMuted }}>
+                  開播前請先按「開始直播」
+                </span>
+              </div>
 
               <div
                 style={{
@@ -515,19 +558,24 @@ export function OverlayPage() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span
+              <button
+                type="button"
+                onClick={() => {
+                  void downloadDebugLog();
+                }}
                 style={{
-                  padding: '5px 11px',
-                  borderRadius: 999,
-                  background: t.warnBg,
-                  border: `1px solid ${t.warnBorder}`,
+                  padding: '7px 12px',
                   fontSize: 12,
-                  fontWeight: 600,
-                  color: t.warnText,
+                  fontWeight: 700,
+                  color: t.textStrong,
+                  background: t.chipBg,
+                  border: `1px solid ${t.chipBorder}`,
+                  borderRadius: 9,
+                  cursor: 'pointer',
                 }}
               >
-                ⚠ 開播前請先按「開始直播」
-              </span>
+                下載除錯紀錄
+              </button>
               <button
                 type="button"
                 aria-label={uiTheme === 'dark' ? '切換為一般介面' : '切換為深色介面'}
@@ -707,20 +755,11 @@ export function OverlayPage() {
           >
             {(
               [
+                { id: 'session', label: '本場送禮' },
                 { id: 'unlock', label: '角色解鎖點數' },
                 { id: 'gifts', label: '送禮動畫' },
-                {
-                  id: 'whitelist',
-                  label:
-                    overrides.length > 0 ? `@ 固定名單 (${overrides.length})` : '@ 固定名單',
-                },
-                {
-                  id: 'manual',
-                  label:
-                    manualCharacters.length > 0
-                      ? `手動角色 (${manualCharacters.length})`
-                      : '手動角色',
-                },
+                { id: 'whitelist', label: '@ 固定名單' },
+                { id: 'manual', label: '手動角色' },
               ] as const
             ).map((tab) => {
               const selected = activeTab === tab.id;
@@ -750,6 +789,156 @@ export function OverlayPage() {
               );
             })}
           </div>
+
+          {activeTab === 'session' && (
+            <div style={cardStyle}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>本場送禮</div>
+                <div style={{ display: 'inline-flex', gap: 6 }}>
+                  {(
+                    [
+                      ['time', '依時間'],
+                      ['person', '依觀眾'],
+                    ] as const
+                  ).map(([id, label]) => {
+                    const selected = giftView === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setGiftView(id)}
+                        style={{
+                          padding: '6px 12px',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: selected ? '#ffffff' : t.textMuted,
+                          background: selected ? '#2563eb' : 'transparent',
+                          border: `1px solid ${selected ? '#3b82f6' : t.cardBorder}`,
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {(snapshot?.sessionGifts ?? []).length === 0 ? (
+                <p style={{ margin: 0, color: t.textMuted, fontSize: 13 }}>這一場還沒有送禮</p>
+              ) : giftView === 'time' ? (
+                <div style={{ overflow: 'auto', maxHeight: 360 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ color: t.textMuted, textAlign: 'left' }}>
+                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>時間</th>
+                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>觀眾</th>
+                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>禮物</th>
+                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>點數</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(snapshot?.sessionGifts ?? []).map((gift) => (
+                        <tr key={gift.id} style={{ borderTop: `1px solid ${t.cardBorder}` }}>
+                          <td style={{ padding: '7px 8px', color: t.textMuted, whiteSpace: 'nowrap' }}>
+                            {new Date(gift.at).toLocaleTimeString()}
+                          </td>
+                          <td style={{ padding: '7px 8px', color: t.text }}>
+                            {gift.name}
+                            {gift.simulated ? ' · 測試' : ''}
+                          </td>
+                          <td style={{ padding: '7px 8px', color: t.text }}>
+                            {gift.gift}
+                            {gift.quantity > 1 ? ` × ${gift.quantity}` : ''}
+                          </td>
+                          <td style={{ padding: '7px 8px', color: t.textStrong, fontWeight: 700 }}>
+                            {gift.coins == null ? '—' : gift.coins}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {sessionPeople(snapshot?.sessionGifts ?? []).map((person) => {
+                    const open = openGifter === person.viewerId;
+                    return (
+                      <div
+                        key={person.viewerId}
+                        style={{ border: `1px solid ${t.cardBorder}`, borderRadius: 10, overflow: 'hidden' }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setOpenGifter(open ? null : person.viewerId)}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 12,
+                            padding: '10px 12px',
+                            background: 'transparent',
+                            color: t.text,
+                            border: 'none',
+                            cursor: 'pointer',
+                            font: 'inherit',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <span>
+                            <span style={{ marginRight: 8, color: t.textMuted }}>{open ? '▾' : '▸'}</span>
+                            {person.name}
+                            {person.simulated ? ' · 測試' : ''}
+                            <span style={{ marginLeft: 8, color: t.textMuted, fontSize: 12 }}>
+                              {person.gifts.length} 次
+                            </span>
+                          </span>
+                          <strong style={{ color: t.textStrong }}>{person.total}</strong>
+                        </button>
+                        {open && (
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                            <tbody>
+                              {person.gifts.map((gift) => (
+                                <tr key={gift.id} style={{ borderTop: `1px solid ${t.cardBorder}` }}>
+                                  <td style={{ padding: '7px 12px', color: t.textMuted, whiteSpace: 'nowrap' }}>
+                                    {new Date(gift.at).toLocaleTimeString()}
+                                  </td>
+                                  <td style={{ padding: '7px 12px', color: t.text }}>
+                                    {gift.gift}
+                                    {gift.quantity > 1 ? ` × ${gift.quantity}` : ''}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: '7px 12px',
+                                      color: t.textStrong,
+                                      fontWeight: 700,
+                                      textAlign: 'right',
+                                    }}
+                                  >
+                                    {gift.coins == null ? '—' : gift.coins}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {activeTab === 'gifts' && snapshot && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -76,6 +76,10 @@ apiRouter.post('/viewers/assign', (req, res) => {
   res.json(runtimeStore.snapshot());
 });
 
+apiRouter.get('/debug-log', (_req, res) => {
+  res.json(runtimeStore.debugReport());
+});
+
 apiRouter.get('/viewers/:id/gifts', (req, res) => {
   res.json({ items: runtimeStore.getViewerGiftHistory(req.params.id) });
 });
