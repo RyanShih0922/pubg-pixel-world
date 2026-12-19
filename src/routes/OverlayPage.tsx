@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { listCharacters } from '@/characters/registry';
 import type { GiftUnlockRule } from '@/gifts/types';
 import { OverlayCanvas } from '@/overlay/OverlayCanvas';
@@ -496,262 +496,208 @@ export function OverlayPage() {
           }}
         >
           <div
-            style={{
-              ...cardStyle,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 14,
-              flexWrap: 'wrap',
-            }}
+            className="gift-motion-panel live-bar"
+            style={
+              {
+                '--ader-ink': uiTheme === 'dark' ? '#f4f4f4' : '#111111',
+                '--ader-mute': uiTheme === 'dark' ? '#8d8d8d' : '#6f6f6f',
+                '--ader-line': uiTheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)',
+                '--ader-paper': uiTheme === 'dark' ? '#0b0b0b' : '#ffffff',
+              } as CSSProperties
+            }
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+            <div className="gift-motion-head">
+              <div>
+                <div className="gift-motion-kicker live-kicker">LIVE</div>
+                <div className="gift-motion-title">直播控制</div>
+              </div>
+              <div className="live-bar-tools">
                 <button
                   type="button"
-                  onClick={() => send({ type: 'setStreamActive', active: !isLive })}
-                  style={{
-                    padding: '9px 18px',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: '#ffffff',
-                    background: isLive ? '#dc2626' : '#16a34a',
-                    border: `1px solid ${isLive ? '#ef4444' : '#22c55e'}`,
-                    borderRadius: 9,
-                    cursor: 'pointer',
-                    boxShadow: isLive
-                      ? '0 0 0 3px rgba(220, 38, 38, 0.18)'
-                      : '0 0 0 3px rgba(22, 163, 74, 0.18)',
+                  className="live-download"
+                  onClick={() => {
+                    void downloadDebugLog();
                   }}
                 >
-                  {isLive ? '⏹ 停止直播（斷開 TikFinity）' : '▶ 開始直播（連線 TikFinity）'}
+                  下載除錯紀錄
                 </button>
-                <span style={{ fontSize: 11, lineHeight: 1.3, color: t.textMuted }}>
-                  開播前請先按「開始直播」
-                </span>
+                <button
+                  type="button"
+                  className="live-theme"
+                  aria-label={uiTheme === 'dark' ? '切換為一般介面' : '切換為深色介面'}
+                  title={uiTheme === 'dark' ? '一般介面' : '深色介面'}
+                  onClick={() => setUiTheme(uiTheme === 'dark' ? 'light' : 'dark')}
+                >
+                  {uiTheme === 'dark' ? (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" fill="currentColor" />
+                      <path
+                        d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M21 14.3A8.5 8.5 0 0 1 9.7 3 7 7 0 1 0 21 14.3Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  )}
+                </button>
               </div>
-
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '6px 12px',
-                  background: t.chipBg,
-                  border: `1px solid ${t.chipBorder}`,
-                  borderRadius: 999,
-                  fontSize: 12,
-                }}
-              >
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: statusDotColor,
-                    boxShadow: isLive ? `0 0 8px ${statusDotColor}` : 'none',
-                  }}
-                />
-                <span style={{ color: t.textMuted }}>狀態</span>
+            </div>
+            <div className="live-bar-row">
+              <div className="live-bar-start">
+                <button
+                  type="button"
+                  className={`live-start${isLive ? ' is-live' : ''}`}
+                  onClick={() => send({ type: 'setStreamActive', active: !isLive })}
+                >
+                  {isLive ? '停止直播' : '開始直播'}
+                </button>
+                <span className="live-hint">開播前請先按「開始直播」</span>
+              </div>
+              <div className="live-status">
+                <span>狀態</span>
                 <strong style={{ color: statusDotColor }}>{statusText}</strong>
               </div>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  void downloadDebugLog();
-                }}
-                style={{
-                  padding: '7px 12px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: t.textStrong,
-                  background: t.chipBg,
-                  border: `1px solid ${t.chipBorder}`,
-                  borderRadius: 9,
-                  cursor: 'pointer',
-                }}
-              >
-                下載除錯紀錄
-              </button>
-              <button
-                type="button"
-                aria-label={uiTheme === 'dark' ? '切換為一般介面' : '切換為深色介面'}
-                title={uiTheme === 'dark' ? '一般介面' : '深色介面'}
-                onClick={() => setUiTheme(uiTheme === 'dark' ? 'light' : 'dark')}
-                style={{
-                  width: 36,
-                  height: 36,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: 0,
-                  borderRadius: 10,
-                  border: `1px solid ${t.chipBorder}`,
-                  background: t.chipBg,
-                  color: t.textStrong,
-                  cursor: 'pointer',
-                }}
-              >
-                {uiTheme === 'dark' ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4" fill="currentColor" />
-                    <path
-                      d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M21 14.3A8.5 8.5 0 0 1 9.7 3 7 7 0 1 0 21 14.3Z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                )}
-              </button>
-            </div>
           </div>
 
-          {snapshot && (
-            <div style={cardStyle}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'space-between',
-                  gap: 16,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
-                  <div style={{ alignSelf: 'center', marginRight: 6 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>畫面設定</div>
-                    <div style={{ fontSize: 11, color: t.textSoft, marginTop: 2 }}>即時套用到直播畫面</div>
+          {snapshot && (() => {
+            const ink = uiTheme === 'dark' ? '#f4f4f4' : '#111111';
+            const mute = uiTheme === 'dark' ? '#8d8d8d' : '#6f6f6f';
+            const line = uiTheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)';
+            const paper = uiTheme === 'dark' ? '#0b0b0b' : '#ffffff';
+            const statueOn = snapshot.victoryStatueActive ?? false;
+            return (
+            <div
+              className="gift-motion-panel stage-settings"
+              style={
+                {
+                  '--ader-ink': ink,
+                  '--ader-mute': mute,
+                  '--ader-line': line,
+                  '--ader-paper': paper,
+                } as CSSProperties
+              }
+            >
+              <div className="gift-motion-head">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      marginTop: 5,
+                      background: '#2f5bff',
+                      transform: 'rotate(12deg) translateY(1px)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div>
+                    <div className="gift-motion-kicker">STAGE</div>
+                    <div className="gift-motion-title">畫面設定</div>
                   </div>
-
-                  <label style={fieldLabelStyle}>
-                    <span>上限人數</span>
-                    <select
-                      value={snapshot.settings.maxActiveCharacters}
-                      onChange={(e) =>
-                        send({
-                          type: 'updateSettings',
-                          settings: { maxActiveCharacters: Number(e.target.value) },
-                        })
-                      }
-                      style={{ ...controlStyle, minWidth: 92 }}
-                    >
-                      {[2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map((n) => (
-                        <option key={n} value={n}>
-                          {n} 人
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label style={fieldLabelStyle}>
-                    <span>角色大小</span>
-                    <select
-                      value={Number(snapshot.settings.characterScale.toFixed(1))}
-                      onChange={(e) =>
-                        send({
-                          type: 'updateSettings',
-                          settings: { characterScale: Number(e.target.value) },
-                        })
-                      }
-                      style={{ ...controlStyle, minWidth: 92 }}
-                    >
-                      {[0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.5].map((s) => (
-                        <option key={s} value={s}>
-                          {s.toFixed(1)}x
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {snapshot.availableWorlds.length > 0 && (
-                    <label style={fieldLabelStyle}>
-                      <span>背景主題</span>
-                      <select
-                        value={snapshot.currentWorldId}
-                        onChange={(e) => send({ type: 'setWorld', worldId: e.target.value })}
-                        style={{ ...controlStyle, minWidth: 132 }}
-                      >
-                        {snapshot.availableWorlds.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-
-                  <label style={fieldLabelStyle}>
-                    <span>角色姿勢</span>
-                    <select
-                      value={snapshot.poseOverride ?? 'AUTO'}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        send({
-                          type: 'setPoseOverride',
-                          pose: v === 'AUTO' ? null : (v as 'WALK' | 'IDLE' | 'SIT'),
-                        });
-                      }}
-                      style={{ ...controlStyle, minWidth: 96 }}
-                    >
-                      <option value="AUTO">自動</option>
-                      <option value="WALK">走路</option>
-                      <option value="IDLE">站立</option>
-                      <option value="SIT">坐下</option>
-                    </select>
-                  </label>
                 </div>
-
                 <button
                   type="button"
-                  onClick={() =>
-                    send({
-                      type: 'setVictoryStatue',
-                      active: !(snapshot.victoryStatueActive ?? false),
-                    })
-                  }
-                  style={{
-                    padding: '9px 16px',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: snapshot.victoryStatueActive ? '#ffffff' : '#18181b',
-                    background: snapshot.victoryStatueActive ? '#b45309' : '#facc15',
-                    border: `1px solid ${snapshot.victoryStatueActive ? '#f59e0b' : '#fde047'}`,
-                    borderRadius: 9,
-                    cursor: 'pointer',
-                    boxShadow: snapshot.victoryStatueActive
-                      ? '0 0 0 3px rgba(245, 158, 11, 0.22)'
-                      : 'none',
-                  }}
+                  className={`stage-statue${statueOn ? ' is-on' : ''}`}
+                  aria-pressed={statueOn}
+                  onClick={() => send({ type: 'setVictoryStatue', active: !statueOn })}
                 >
-                  {snapshot.victoryStatueActive ? '🏆 勝利雕像：開（點此關閉）' : '🏆 召喚勝利雕像'}
+                  {statueOn ? '勝利雕像 開' : '召喚勝利雕像'}
                 </button>
               </div>
+              <div className="gift-motion-row stage-settings-row">
+                <label className="gift-motion-field">
+                  <span>上限人數</span>
+                  <select
+                    value={snapshot.settings.maxActiveCharacters}
+                    onChange={(e) =>
+                      send({
+                        type: 'updateSettings',
+                        settings: { maxActiveCharacters: Number(e.target.value) },
+                      })
+                    }
+                  >
+                    {[2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map((n) => (
+                      <option key={n} value={n}>
+                        {n} 人
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="gift-motion-field">
+                  <span>角色大小</span>
+                  <select
+                    value={Number(snapshot.settings.characterScale.toFixed(1))}
+                    onChange={(e) =>
+                      send({
+                        type: 'updateSettings',
+                        settings: { characterScale: Number(e.target.value) },
+                      })
+                    }
+                  >
+                    {[0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.5].map((s) => (
+                      <option key={s} value={s}>
+                        {s.toFixed(1)}x
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {snapshot.availableWorlds.length > 0 && (
+                  <label className="gift-motion-field">
+                    <span>背景主題</span>
+                    <select
+                      value={snapshot.currentWorldId}
+                      onChange={(e) => send({ type: 'setWorld', worldId: e.target.value })}
+                    >
+                      {snapshot.availableWorlds.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="gift-motion-field">
+                  <span>角色姿勢</span>
+                  <select
+                    value={snapshot.poseOverride ?? 'AUTO'}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      send({
+                        type: 'setPoseOverride',
+                        pose: v === 'AUTO' ? null : (v as 'WALK' | 'IDLE' | 'SIT'),
+                      });
+                    }}
+                  >
+                    <option value="AUTO">自動</option>
+                    <option value="WALK">走路</option>
+                    <option value="IDLE">站立</option>
+                    <option value="SIT">坐下</option>
+                  </select>
+                </label>
+              </div>
             </div>
-          )}
+            );
+          })()}
 
           <div
             role="tablist"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: 5,
-              background: t.tabBarBg,
-              border: `1px solid ${t.tabBarBorder}`,
-              borderRadius: 12,
-              alignSelf: 'flex-start',
-            }}
+            className="overlay-ader-tabs"
+            style={
+              {
+                '--ader-ink': uiTheme === 'dark' ? '#f4f4f4' : '#111111',
+                '--ader-mute': uiTheme === 'dark' ? '#8d8d8d' : '#6f6f6f',
+                '--ader-line': uiTheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)',
+                '--ader-paper': uiTheme === 'dark' ? '#0b0b0b' : '#ffffff',
+              } as CSSProperties
+            }
           >
             {(
               [
@@ -769,20 +715,8 @@ export function OverlayPage() {
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  className="overlay-ader-tab"
                   onClick={() => setActiveTab(tab.id)}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    fontWeight: selected ? 700 : 500,
-                    color: selected ? '#ffffff' : t.tabIdle,
-                    background: selected ? '#2563eb' : 'transparent',
-                    border: selected
-                      ? '1px solid #3b82f6'
-                      : '1px solid transparent',
-                    borderRadius: 9,
-                    cursor: 'pointer',
-                    transition: 'background 0.15s ease, color 0.15s ease',
-                  }}
                 >
                   {tab.label}
                 </button>
@@ -790,20 +724,73 @@ export function OverlayPage() {
             })}
           </div>
 
-          {activeTab === 'session' && (
-            <div style={cardStyle}>
+          {activeTab === 'session' && (() => {
+            const ink = uiTheme === 'dark' ? '#f4f4f4' : '#111111';
+            const mute = uiTheme === 'dark' ? '#8d8d8d' : '#6f6f6f';
+            const line = uiTheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)';
+            const paper = uiTheme === 'dark' ? '#0b0b0b' : '#ffffff';
+            const blue = '#2f5bff';
+            const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+            const clock = (at: number) =>
+              new Date(at).toLocaleTimeString('en-GB', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+              });
+            return (
+            <div
+              style={{
+                boxSizing: 'border-box',
+                padding: '22px 22px 8px',
+                background: paper,
+                border: `1px solid ${line}`,
+                borderRadius: 0,
+                color: ink,
+                fontFamily: '"Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif',
+              }}
+            >
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-end',
                   justifyContent: 'space-between',
-                  gap: 12,
-                  marginBottom: 12,
+                  gap: 16,
+                  marginBottom: 18,
+                  paddingBottom: 14,
+                  borderBottom: `1px solid ${ink}`,
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>本場送禮</div>
-                <div style={{ display: 'inline-flex', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      marginTop: 5,
+                      background: blue,
+                      transform: 'rotate(12deg) translateY(1px)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        letterSpacing: '0.18em',
+                        color: mute,
+                        fontFamily: mono,
+                      }}
+                    >
+                      SESSION
+                    </div>
+                    <div style={{ marginTop: 4, fontSize: 18, fontWeight: 500, letterSpacing: '0.04em' }}>
+                      本場送禮
+                    </div>
+                  </div>
+                </div>
+                <div role="tablist" aria-label="送禮排序" style={{ display: 'flex', gap: 22 }}>
                   {(
                     [
                       ['time', '依時間'],
@@ -815,15 +802,19 @@ export function OverlayPage() {
                       <button
                         key={id}
                         type="button"
+                        role="tab"
+                        aria-selected={selected}
                         onClick={() => setGiftView(id)}
                         style={{
-                          padding: '6px 12px',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: selected ? '#ffffff' : t.textMuted,
-                          background: selected ? '#2563eb' : 'transparent',
-                          border: `1px solid ${selected ? '#3b82f6' : t.cardBorder}`,
-                          borderRadius: 8,
+                          padding: '0 0 6px',
+                          fontSize: 13,
+                          fontWeight: 500,
+                          letterSpacing: '0.08em',
+                          color: selected ? ink : mute,
+                          background: 'transparent',
+                          border: 'none',
+                          borderBottom: selected ? `2px solid ${blue}` : '2px solid transparent',
+                          borderRadius: 0,
                           cursor: 'pointer',
                         }}
                       >
@@ -834,103 +825,215 @@ export function OverlayPage() {
                 </div>
               </div>
               {(snapshot?.sessionGifts ?? []).length === 0 ? (
-                <p style={{ margin: 0, color: t.textMuted, fontSize: 13 }}>這一場還沒有送禮</p>
+                <p
+                  style={{
+                    margin: '8px 0 16px',
+                    color: mute,
+                    fontSize: 12,
+                    letterSpacing: '0.12em',
+                    fontFamily: mono,
+                  }}
+                >
+                  這一場還沒有送禮
+                </p>
               ) : giftView === 'time' ? (
-                <div style={{ overflow: 'auto', maxHeight: 360 }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                    <thead>
-                      <tr style={{ color: t.textMuted, textAlign: 'left' }}>
-                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>時間</th>
-                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>觀眾</th>
-                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>禮物</th>
-                        <th style={{ padding: '4px 8px', fontWeight: 600 }}>點數</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(snapshot?.sessionGifts ?? []).map((gift) => (
-                        <tr key={gift.id} style={{ borderTop: `1px solid ${t.cardBorder}` }}>
-                          <td style={{ padding: '7px 8px', color: t.textMuted, whiteSpace: 'nowrap' }}>
-                            {new Date(gift.at).toLocaleTimeString()}
-                          </td>
-                          <td style={{ padding: '7px 8px', color: t.text }}>
-                            {gift.name}
-                            {gift.simulated ? ' · 測試' : ''}
-                          </td>
-                          <td style={{ padding: '7px 8px', color: t.text }}>
-                            {gift.gift}
-                            {gift.quantity > 1 ? ` × ${gift.quantity}` : ''}
-                          </td>
-                          <td style={{ padding: '7px 8px', color: t.textStrong, fontWeight: 700 }}>
-                            {gift.coins == null ? '—' : gift.coins}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="session-gift-scroll" style={{ display: 'flex', flexDirection: 'column', maxHeight: 380, overflow: 'auto' }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '72px minmax(0, 1.1fr) minmax(0, 1fr) 48px',
+                      gap: 12,
+                      padding: '0 0 8px',
+                      color: mute,
+                      fontFamily: mono,
+                      fontSize: 10,
+                      letterSpacing: '0.14em',
+                    }}
+                  >
+                    <span>TIME</span>
+                    <span>NAME</span>
+                    <span>GIFT</span>
+                    <span style={{ textAlign: 'right' }}>PTS</span>
+                  </div>
+                  {(snapshot?.sessionGifts ?? []).map((gift) => (
+                    <div
+                      key={gift.id}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '72px minmax(0, 1.1fr) minmax(0, 1fr) 48px',
+                        alignItems: 'baseline',
+                        gap: 12,
+                        padding: '13px 0',
+                        borderBottom: `1px solid ${line}`,
+                      }}
+                    >
+                      <span style={{ color: mute, fontFamily: mono, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
+                        {clock(gift.at)}
+                      </span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          fontSize: 14,
+                        }}
+                      >
+                        {gift.name}
+                        {gift.simulated ? '  /  測試' : ''}
+                      </span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          color: mute,
+                          fontSize: 13,
+                        }}
+                      >
+                        {gift.gift}
+                        {gift.quantity > 1 ? `  ×${gift.quantity}` : ''}
+                      </span>
+                      <span
+                        style={{
+                          textAlign: 'right',
+                          fontFamily: mono,
+                          fontSize: 14,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {gift.coins == null ? '—' : gift.coins}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="session-gift-scroll" style={{ display: 'flex', flexDirection: 'column', maxHeight: 380, overflow: 'auto' }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '72px minmax(0, 1.1fr) minmax(0, 1fr) 48px',
+                      gap: 12,
+                      padding: '0 0 8px',
+                      color: mute,
+                      fontFamily: mono,
+                      fontSize: 10,
+                      letterSpacing: '0.14em',
+                    }}
+                  >
+                    <span>TIME</span>
+                    <span>NAME</span>
+                    <span>GIFT</span>
+                    <span style={{ textAlign: 'right' }}>PTS</span>
+                  </div>
                   {sessionPeople(snapshot?.sessionGifts ?? []).map((person) => {
                     const open = openGifter === person.viewerId;
                     return (
-                      <div
-                        key={person.viewerId}
-                        style={{ border: `1px solid ${t.cardBorder}`, borderRadius: 10, overflow: 'hidden' }}
-                      >
+                      <div key={person.viewerId}>
                         <button
                           type="button"
+                          aria-expanded={open}
                           onClick={() => setOpenGifter(open ? null : person.viewerId)}
                           style={{
                             width: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
+                            display: 'grid',
+                            gridTemplateColumns: '72px minmax(0, 1.1fr) minmax(0, 1fr) 48px',
+                            alignItems: 'baseline',
                             gap: 12,
-                            padding: '10px 12px',
+                            padding: '13px 0',
                             background: 'transparent',
-                            color: t.text,
+                            color: ink,
                             border: 'none',
+                            borderBottom: `1px solid ${line}`,
                             cursor: 'pointer',
                             font: 'inherit',
                             textAlign: 'left',
                           }}
                         >
-                          <span>
-                            <span style={{ marginRight: 8, color: t.textMuted }}>{open ? '▾' : '▸'}</span>
-                            {person.name}
-                            {person.simulated ? ' · 測試' : ''}
-                            <span style={{ marginLeft: 8, color: t.textMuted, fontSize: 12 }}>
-                              {person.gifts.length} 次
-                            </span>
+                          <span style={{ color: mute, fontFamily: mono, fontSize: 12 }}>
+                            {open ? '−' : '+'}
                           </span>
-                          <strong style={{ color: t.textStrong }}>{person.total}</strong>
+                          <span
+                            style={{
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              fontSize: 14,
+                            }}
+                          >
+                            {person.name}
+                            {person.simulated ? '  /  測試' : ''}
+                          </span>
+                          <span style={{ color: mute, fontSize: 13 }}>×{person.gifts.length}</span>
+                          <span
+                            style={{
+                              textAlign: 'right',
+                              fontFamily: mono,
+                              fontSize: 14,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {person.total}
+                          </span>
                         </button>
                         {open && (
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                            <tbody>
-                              {person.gifts.map((gift) => (
-                                <tr key={gift.id} style={{ borderTop: `1px solid ${t.cardBorder}` }}>
-                                  <td style={{ padding: '7px 12px', color: t.textMuted, whiteSpace: 'nowrap' }}>
-                                    {new Date(gift.at).toLocaleTimeString()}
-                                  </td>
-                                  <td style={{ padding: '7px 12px', color: t.text }}>
-                                    {gift.gift}
-                                    {gift.quantity > 1 ? ` × ${gift.quantity}` : ''}
-                                  </td>
-                                  <td
-                                    style={{
-                                      padding: '7px 12px',
-                                      color: t.textStrong,
-                                      fontWeight: 700,
-                                      textAlign: 'right',
-                                    }}
-                                  >
-                                    {gift.coins == null ? '—' : gift.coins}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                          <div
+                            style={{
+                              margin: '0 0 8px 28px',
+                              padding: '2px 0 2px 14px',
+                              borderLeft: `1px solid ${blue}`,
+                            }}
+                          >
+                            {person.gifts.map((gift) => (
+                              <div
+                                key={gift.id}
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: '72px minmax(0, 1fr) 48px',
+                                  alignItems: 'baseline',
+                                  gap: 12,
+                                  padding: '7px 0',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    color: mute,
+                                    fontFamily: mono,
+                                    fontSize: 11,
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {clock(gift.at)}
+                                </span>
+                                <span
+                                  style={{
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                    color: mute,
+                                    fontSize: 12,
+                                  }}
+                                >
+                                  {gift.gift}
+                                  {gift.quantity > 1 ? `  ×${gift.quantity}` : ''}
+                                </span>
+                                <span
+                                  style={{
+                                    textAlign: 'right',
+                                    color: mute,
+                                    fontFamily: mono,
+                                    fontSize: 12,
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {gift.coins == null ? '—' : gift.coins}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         )}
                       </div>
                     );
@@ -938,40 +1041,103 @@ export function OverlayPage() {
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
-          {activeTab === 'gifts' && snapshot && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={cardStyle}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: 14,
-                    gap: 10,
-                  }}
+          {activeTab === 'gifts' && snapshot && (() => {
+            const ink = uiTheme === 'dark' ? '#f4f4f4' : '#111111';
+            const mute = uiTheme === 'dark' ? '#8d8d8d' : '#6f6f6f';
+            const line = uiTheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)';
+            const paper = uiTheme === 'dark' ? '#0b0b0b' : '#ffffff';
+            const blue = '#2f5bff';
+            const textSwitch = (
+              label: string,
+              checked: boolean,
+              onChange: (next: boolean) => void,
+              disabled = false,
+            ) => (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={checked}
+                aria-label={`${label}：${checked ? '開' : '關'}`}
+                disabled={disabled}
+                className="gift-motion-switch"
+                onClick={() => onChange(!checked)}
+              >
+                <span>{label}</span>
+                <strong>{checked ? '開' : '關'}</strong>
+              </button>
+            );
+            const animSwitch = (checked: boolean, onChange: (next: boolean) => void) => (
+              <span className="gift-motion-anim">
+                <span>動畫</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  aria-label={`動畫：${checked ? '開' : '關'}`}
+                  className="unlock-switch"
+                  onClick={() => onChange(!checked)}
                 >
-                  <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>空投</div>
-                  <ToggleSwitch
-                    checked={snapshot.settings.airdropEnabled}
-                    theme={t}
-                    label={snapshot.settings.airdropEnabled ? '空投：開' : '空投：關'}
-                    onChange={(next) =>
-                      send({ type: 'updateSettings', settings: { airdropEnabled: next } })
-                    }
+                  {checked ? '開' : '關'}
+                </button>
+              </span>
+            );
+            return (
+            <div
+              className="gift-motion-panel"
+              style={
+                {
+                  '--ader-ink': ink,
+                  '--ader-mute': mute,
+                  '--ader-line': line,
+                  '--ader-paper': paper,
+                } as CSSProperties
+              }
+            >
+              <div className="gift-motion-head">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      marginTop: 5,
+                      background: blue,
+                      transform: 'rotate(12deg) translateY(1px)',
+                      flexShrink: 0,
+                    }}
                   />
+                  <div>
+                    <div className="gift-motion-kicker">MOTION</div>
+                    <div className="gift-motion-title">送禮動畫</div>
+                  </div>
                 </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 14,
-                    flexWrap: 'wrap',
-                    opacity: snapshot.settings.airdropEnabled ? 1 : 0.55,
-                  }}
-                >
-                  <label style={fieldLabelStyle}>
+              </div>
+
+              <section className="gift-motion-section">
+                <div className="gift-motion-section-head">
+                  <div>
+                    <div className="gift-motion-kicker">AIRDROP</div>
+                    <div className="gift-motion-name">空投</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="gift-motion-test"
+                    disabled={!snapshot.settings.airdropEnabled}
+                    onClick={() => send({ type: 'testAirdrop', viewerName: 'Test Drop' })}
+                  >
+                    測試
+                  </button>
+                </div>
+                <div className={`gift-motion-row${snapshot.settings.airdropEnabled ? '' : ' is-off'}`}>
+                  <span className="gift-motion-keep">
+                    {animSwitch(snapshot.settings.airdropEnabled, (next) =>
+                      send({ type: 'updateSettings', settings: { airdropEnabled: next } }),
+                    )}
+                  </span>
+                  <label className="gift-motion-field">
                     <span>最低幣數</span>
                     <input
                       type="number"
@@ -982,43 +1148,21 @@ export function OverlayPage() {
                       value={airdropDraft ?? String(snapshot.settings.airdropMinCoins)}
                       onChange={(e) => setAirdropDraft(e.target.value)}
                       onBlur={() => {
-                        const raw =
-                          airdropDraft ?? String(snapshot.settings.airdropMinCoins);
+                        const raw = airdropDraft ?? String(snapshot.settings.airdropMinCoins);
                         const num = Math.min(99999, Math.max(1, Math.floor(Number(raw) || 10)));
                         send({ type: 'updateSettings', settings: { airdropMinCoins: num } });
                         setAirdropDraft(null);
                       }}
-                      style={{ ...controlStyle, width: 96, background: t.inputBg }}
                     />
                   </label>
-                  <ToggleSwitch
-                    checked={snapshot.settings.airdropSoundEnabled !== false}
-                    theme={t}
-                    label={
-                      snapshot.settings.airdropSoundEnabled !== false ? '音效：開' : '音效：關'
-                    }
-                    onChange={(next) =>
-                      send({ type: 'updateSettings', settings: { airdropSoundEnabled: next } })
-                    }
-                  />
-                  <button
-                    type="button"
-                    disabled={!snapshot.settings.airdropEnabled}
-                    onClick={() =>
-                      send({ type: 'testAirdrop', viewerName: 'Test Drop' })
-                    }
-                    style={{
-                      ...primaryBtnStyle,
-                      background: '#2563eb',
-                      border: '1px solid #3b82f6',
-                      opacity: snapshot.settings.airdropEnabled ? 1 : 0.5,
-                      marginLeft: 'auto',
-                    }}
-                  >
-                    測試
-                  </button>
+                  {textSwitch(
+                    '音效',
+                    snapshot.settings.airdropSoundEnabled !== false,
+                    (next) => send({ type: 'updateSettings', settings: { airdropSoundEnabled: next } }),
+                    !snapshot.settings.airdropEnabled,
+                  )}
                 </div>
-              </div>
+              </section>
 
               {VEHICLES.map((v) => {
                 const cfg: CarGiftVehicleSetting =
@@ -1035,38 +1179,34 @@ export function OverlayPage() {
                   send({ type: 'updateSettings', settings: { carGiftVehicles: vehicles } });
                 };
                 return (
-                  <div key={v.id} style={cardStyle}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: 14,
-                        gap: 10,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>
-                        {v.displayName}
+                  <section key={v.id} className="gift-motion-section">
+                    <div className="gift-motion-section-head">
+                      <div>
+                        <div className="gift-motion-kicker">
+                          {v.id === 'gold_private_jet' ? 'JET' : 'CAR'}
+                        </div>
+                        <div className="gift-motion-name">{v.displayName}</div>
                       </div>
-                      <ToggleSwitch
-                        checked={!off}
-                        theme={t}
-                        label={!off ? '動畫：開' : '動畫：關'}
-                        onChange={(next) => patchVehicle({ enabled: next })}
-                      />
+                      <button
+                        type="button"
+                        className="gift-motion-test"
+                        disabled={off}
+                        onClick={() =>
+                          send({
+                            type: 'testCarGift',
+                            viewerName: 'Test Driver',
+                            vehicleId: v.id,
+                          })
+                        }
+                      >
+                        測試
+                      </button>
                     </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-end',
-                        gap: 12,
-                        flexWrap: 'wrap',
-                        opacity: off ? 0.55 : 1,
-                      }}
-                    >
-                      <label style={fieldLabelStyle}>
+                    <div className={`gift-motion-row${off ? ' is-off' : ''}`}>
+                      <span className="gift-motion-keep">
+                        {animSwitch(!off, (next) => patchVehicle({ enabled: next }))}
+                      </span>
+                      <label className="gift-motion-field">
                         <span>最低幣數</span>
                         <input
                           type="number"
@@ -1091,19 +1231,14 @@ export function OverlayPage() {
                               return next;
                             });
                           }}
-                          style={{ ...controlStyle, width: 96, background: t.inputBg }}
                         />
                       </label>
-
-                      <label style={fieldLabelStyle}>
+                      <label className="gift-motion-field">
                         <span>動畫時長</span>
                         <select
                           disabled={off}
                           value={cfg.durationMs ?? 5000}
-                          onChange={(e) =>
-                            patchVehicle({ durationMs: Number(e.target.value) })
-                          }
-                          style={{ ...controlStyle, minWidth: 110 }}
+                          onChange={(e) => patchVehicle({ durationMs: Number(e.target.value) })}
                         >
                           {[3500, 5000, 6500, 8000].map((ms) => (
                             <option key={ms} value={ms}>
@@ -1112,16 +1247,12 @@ export function OverlayPage() {
                           ))}
                         </select>
                       </label>
-
-                      <label style={fieldLabelStyle}>
+                      <label className="gift-motion-field">
                         <span>最大縮放</span>
                         <select
                           disabled={off}
                           value={Number((cfg.maxScale ?? 1).toFixed(1))}
-                          onChange={(e) =>
-                            patchVehicle({ maxScale: Number(e.target.value) })
-                          }
-                          style={{ ...controlStyle, minWidth: 90 }}
+                          onChange={(e) => patchVehicle({ maxScale: Number(e.target.value) })}
                         >
                           {[0.7, 0.85, 1.0, 1.15, 1.3, 1.5].map((s) => (
                             <option key={s} value={s}>
@@ -1130,197 +1261,110 @@ export function OverlayPage() {
                           ))}
                         </select>
                       </label>
-
-                      <ToggleSwitch
-                        checked={cfg.effectsEnabled !== false}
-                        theme={t}
-                        label={cfg.effectsEnabled !== false ? '特效：開' : '特效：關'}
-                        onChange={(next) => patchVehicle({ effectsEnabled: next })}
-                      />
-
-                      <ToggleSwitch
-                        checked={cfg.soundEnabled !== false}
-                        theme={t}
-                        label={cfg.soundEnabled !== false ? '音效：開' : '音效：關'}
-                        onChange={(next) => patchVehicle({ soundEnabled: next })}
-                      />
-
-                      <ToggleSwitch
-                        checked={cfg.screenShakeEnabled !== false}
-                        theme={t}
-                        label={
-                          cfg.screenShakeEnabled !== false ? '震動：開' : '震動：關'
-                        }
-                        onChange={(next) => patchVehicle({ screenShakeEnabled: next })}
-                      />
-
-                      <button
-                        type="button"
-                        disabled={off}
-                        onClick={() =>
-                          send({
-                            type: 'testCarGift',
-                            viewerName: 'Test Driver',
-                            vehicleId: v.id,
-                          })
-                        }
-                        style={{
-                          ...primaryBtnStyle,
-                          background: '#2563eb',
-                          border: '1px solid #3b82f6',
-                          opacity: off ? 0.5 : 1,
-                          marginLeft: 'auto',
-                        }}
-                      >
-                        測試
-                      </button>
+                      {textSwitch(
+                        '音效',
+                        cfg.soundEnabled !== false,
+                        (next) => patchVehicle({ soundEnabled: next }),
+                        off,
+                      )}
                     </div>
-                  </div>
+                  </section>
                 );
               })}
             </div>
-          )}
+            );
+          })()}
 
-          {activeTab === 'unlock' && (
-            <form onSubmit={saveUnlockPoints} style={cardStyle}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 14,
-                  gap: 10,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: t.textStrong }}>角色解鎖點數設定</div>
-                  <div style={{ fontSize: 11, color: t.textSoft, marginTop: 2 }}>
-                    單場直播送禮累計達標自動換裝；若多隻角色設成相同點數，達標時會隨機抽一隻
+          {activeTab === 'unlock' && (() => {
+            const ink = uiTheme === 'dark' ? '#f4f4f4' : '#111111';
+            const mute = uiTheme === 'dark' ? '#8d8d8d' : '#6f6f6f';
+            const line = uiTheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)';
+            const paper = uiTheme === 'dark' ? '#0b0b0b' : '#ffffff';
+            const blue = '#2f5bff';
+            return (
+            <form
+              onSubmit={saveUnlockPoints}
+              className="gift-motion-panel"
+              style={
+                {
+                  '--ader-ink': ink,
+                  '--ader-mute': mute,
+                  '--ader-line': line,
+                  '--ader-paper': paper,
+                } as CSSProperties
+              }
+            >
+              <div className="gift-motion-head">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      marginTop: 5,
+                      background: blue,
+                      transform: 'rotate(12deg) translateY(1px)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div>
+                    <div className="gift-motion-kicker">UNLOCK</div>
+                    <div className="gift-motion-title">角色解鎖點數</div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {savedToast && (
-                    <span style={{ color: t.ok, fontSize: 12, fontWeight: 600 }}>
-                      已儲存並套用 ✓
-                    </span>
-                  )}
-                  <button type="submit" style={primaryBtnStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  {savedToast && <span className="unlock-saved">已儲存</span>}
+                  <button type="submit" className="unlock-save">
                     儲存點數
                   </button>
                 </div>
               </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-                  gap: 12,
-                }}
-              >
+              <p className="unlock-note">
+                單場直播送禮累計達標自動換裝。多隻角色點數相同時，達標會隨機抽一隻。
+              </p>
+              <div>
                 {PUBLIC_CHARACTERS.map((c) => {
                   const currentVal = draftPoints[c.id] ?? String(getRulePoints(rules, c.id));
                   const isEnabled = draftEnabled[c.id] ?? getRuleEnabled(rules, c.id);
                   return (
-                    <div
-                      key={c.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12,
-                        padding: '12px',
-                        background: isEnabled ? t.itemBg : t.itemBgOff,
-                        border: `1px solid ${isEnabled ? t.itemBorder : t.itemBorderOff}`,
-                        borderRadius: 11,
-                        opacity: isEnabled ? 1 : 0.55,
-                        transition: 'opacity 0.15s ease',
-                      }}
-                    >
-                      <img
-                        src={c.thumbnail}
-                        alt={c.displayName}
-                        style={{
-                          width: 50,
-                          height: 50,
-                          objectFit: 'contain',
-                          imageRendering: 'pixelated',
-                          background: t.thumbBg,
-                          border: `1px solid ${t.thumbBorder}`,
-                          borderRadius: 9,
-                          padding: 3,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 6,
-                            marginBottom: 8,
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontWeight: 700,
-                              fontSize: 13,
-                              color: t.textStrong,
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {c.displayName}
-                          </span>
-                          <ToggleSwitch
-                            checked={isEnabled}
-                            theme={t}
-                            onChange={(next) =>
-                              setDraftEnabled((prev) => ({ ...prev, [c.id]: next }))
+                    <div key={c.id} className={`unlock-row${isEnabled ? '' : ' is-off'}`}>
+                      <img src={c.thumbnail} alt="" />
+                      <div className="unlock-name">{c.displayName}</div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isEnabled}
+                        aria-label={`${c.displayName}：${isEnabled ? '開' : '關'}`}
+                        className="unlock-switch"
+                        onClick={() =>
+                          setDraftEnabled((prev) => ({ ...prev, [c.id]: !isEnabled }))
+                        }
+                      >
+                        {isEnabled ? '開' : '關'}
+                      </button>
+                      {isEnabled ? (
+                        <label className="gift-motion-field">
+                          <span>點數</span>
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={currentVal}
+                            onChange={(e) =>
+                              setDraftPoints((prev) => ({ ...prev, [c.id]: e.target.value }))
                             }
                           />
-                        </div>
-                        {isEnabled ? (
-                          <label
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              fontSize: 12,
-                              color: t.textMuted,
-                            }}
-                          >
-                            <span>≥</span>
-                            <input
-                              type="number"
-                              min={1}
-                              step={1}
-                              value={currentVal}
-                              onChange={(e) =>
-                                setDraftPoints((prev) => ({ ...prev, [c.id]: e.target.value }))
-                              }
-                              style={{
-                                ...controlStyle,
-                                width: 74,
-                                padding: '4px 8px',
-                                background: t.inputBg,
-                              }}
-                            />
-                            <span>點</span>
-                          </label>
-                        ) : (
-                          <div style={{ fontSize: 12, color: t.textSoft, padding: '5px 0' }}>
-                            已停用（不靠點數解鎖）
-                          </div>
-                        )}
-                      </div>
+                        </label>
+                      ) : (
+                        <div className="unlock-off">已停用</div>
+                      )}
                     </div>
                   );
                 })}
               </div>
             </form>
-          )}
+            );
+          })()}
 
           {activeTab === 'whitelist' && (
             <div style={cardStyle}>
