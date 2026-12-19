@@ -228,7 +228,6 @@ export class RuntimeStore {
         }
         setMeta('tikfinityEndpointVer', '21213');
       }
-      this.persistSettings();
       const rulesVer = getMeta('giftRulesVersion');
       const rules = getMeta('giftRules');
       if (rulesVer === GIFT_RULES_VERSION && rules) {
@@ -250,6 +249,8 @@ export class RuntimeStore {
       // 若儲存的場景已不存在（例如已刪除的主題），退回預設場景
       if (world && listWorlds().some((w) => w.id === world)) this.currentWorldId = world;
       else this.currentWorldId = DEFAULT_WORLD_ID;
+      // 必須先讀回點數規則與場景，再寫回。否則重開會把主播改過的點數和背景蓋回預設。
+      this.persistSettings();
 
       const rawManual = getMeta('manualCharacters');
       if (rawManual) {
